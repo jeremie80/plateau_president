@@ -111,7 +111,6 @@ describe('client de jeu', () => {
     const { socket, client } = setup();
     const settings = {
       rounds: 2,
-      deckCount: null,
       turnSeconds: 15,
       variants: { revolution: false, forbiddenFinish: false, squareCutsAll: false, runs: false },
     };

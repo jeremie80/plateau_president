@@ -228,7 +228,6 @@ describe('passerelle temps réel', () => {
     const host = sockets[0]!;
     const settings = {
       rounds: 1,
-      deckCount: null,
       turnSeconds: 5,
       variants: { revolution: false, forbiddenFinish: false, squareCutsAll: false, runs: false },
     };

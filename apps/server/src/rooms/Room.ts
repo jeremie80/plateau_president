@@ -237,7 +237,6 @@ export class Room {
   }
 
   private effectiveDeckCount(): number | null {
-    if (this.currentSettings.deckCount !== null) return this.currentSettings.deckCount;
     const count = this.roster.length;
     return count >= MIN_PLAYERS ? gameRulesFrom(this.currentSettings, count).deckCount : null;
   }

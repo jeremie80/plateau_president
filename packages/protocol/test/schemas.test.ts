@@ -32,10 +32,9 @@ describe('code de salon', () => {
 });
 
 describe('paramètres de partie', () => {
-  it('ont des valeurs par défaut : nombre de jeux automatique, délai de 15 s, aucune variante', () => {
+  it('ont des valeurs par défaut : délai de 15 s, aucune variante', () => {
     expect(defaultSettings()).toEqual({
       rounds: 5,
-      deckCount: null,
       turnSeconds: DEFAULT_TURN_SECONDS,
       variants: { revolution: false, forbiddenFinish: false, squareCutsAll: false, runs: false },
     });
@@ -47,9 +46,6 @@ describe('paramètres de partie', () => {
     expect(settingsSchema.safeParse(base).success).toBe(true);
     expect(settingsSchema.safeParse({ ...base, rounds: 0 }).success).toBe(false);
     expect(settingsSchema.safeParse({ ...base, rounds: 21 }).success).toBe(false);
-    expect(settingsSchema.safeParse({ ...base, deckCount: 0 }).success).toBe(false);
-    expect(settingsSchema.safeParse({ ...base, deckCount: 5 }).success).toBe(false);
-    expect(settingsSchema.safeParse({ ...base, deckCount: 2 }).success).toBe(true);
     expect(settingsSchema.safeParse({ ...base, turnSeconds: 4 }).success).toBe(false);
     expect(settingsSchema.safeParse({ ...base, turnSeconds: 121 }).success).toBe(false);
     expect(settingsSchema.safeParse({ ...base, turnSeconds: null }).success).toBe(true);
@@ -60,13 +56,18 @@ describe('paramètres de partie', () => {
     expect(settingsSchema.safeParse({ ...defaultSettings(), jokers: true }).success).toBe(false);
   });
 
-  it('se traduisent en règles du moteur, avec le nombre de jeux selon les joueurs si automatique', () => {
+  it('ne laissent pas choisir le nombre de jeux', () => {
+    expect(settingsSchema.safeParse({ ...defaultSettings(), deckCount: 2 }).success).toBe(false);
+  });
+
+  it('se traduisent en règles du moteur, le nombre de jeux dépendant toujours des joueurs', () => {
     expect(gameRulesFrom(defaultSettings(), 8)).toEqual({
       rounds: 5,
       deckCount: 2,
       variants: defaultSettings().variants,
     });
-    expect(gameRulesFrom({ ...defaultSettings(), deckCount: 3 }, 4).deckCount).toBe(3);
+    expect(gameRulesFrom(defaultSettings(), 4).deckCount).toBe(1);
+    expect(gameRulesFrom(defaultSettings(), 13).deckCount).toBe(3);
   });
 });
 

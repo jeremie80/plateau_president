@@ -7,7 +7,6 @@ export const DEFAULT_TURN_SECONDS = 15;
 export const MIN_TURN_SECONDS = 5;
 export const MAX_TURN_SECONDS = 120;
 export const MAX_ROUNDS = 20;
-export const MAX_DECKS = 4;
 
 export const nicknameSchema = z
   .string()
@@ -34,8 +33,6 @@ export const variantsSchema = z.strictObject({
 
 export const settingsSchema = z.strictObject({
   rounds: z.number().int().min(1).max(MAX_ROUNDS),
-  /** null : nombre de jeux choisi selon le nombre de joueurs. */
-  deckCount: z.number().int().min(1).max(MAX_DECKS).nullable(),
   /** null : pas de délai. */
   turnSeconds: z.number().int().min(MIN_TURN_SECONDS).max(MAX_TURN_SECONDS).nullable(),
   variants: variantsSchema,
@@ -50,7 +47,6 @@ export const tokenSchema = z.string().regex(/^[a-f0-9]{32}$/);
 export function defaultSettings(): GameSettings {
   return {
     rounds: 5,
-    deckCount: null,
     turnSeconds: DEFAULT_TURN_SECONDS,
     variants: { revolution: false, forbiddenFinish: false, squareCutsAll: false, runs: false },
   };
@@ -59,7 +55,7 @@ export function defaultSettings(): GameSettings {
 export function gameRulesFrom(settings: GameSettings, playerCount: number): GameRules {
   return {
     rounds: settings.rounds,
-    deckCount: settings.deckCount ?? defaultDeckCount(playerCount),
+    deckCount: defaultDeckCount(playerCount),
     variants: settings.variants,
   };
 }

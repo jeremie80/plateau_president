@@ -38,16 +38,19 @@ describe('salon d’attente', () => {
       event: 'updateSettings',
       args: [{ variants: { revolution: true } }],
     });
-    await userEvent.selectOptions(screen.getByLabelText('Nombre de jeux'), '2');
-    expect(socket.emitted.at(-1)).toMatchObject({
-      event: 'updateSettings',
-      args: [{ deckCount: 2 }],
-    });
     await userEvent.click(screen.getByRole('checkbox', { name: 'Délai pour jouer' }));
     expect(socket.emitted.at(-1)).toMatchObject({
       event: 'updateSettings',
       args: [{ turnSeconds: null }],
     });
+  });
+
+  it('affiche le nombre de jeux calculé automatiquement, sans permettre de le choisir', async () => {
+    await inLobby();
+    expect(screen.queryByLabelText('Nombre de jeux')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Nombre de jeux : automatique selon le nombre de joueurs/),
+    ).toBeInTheDocument();
   });
 
   it('modifie le nombre de manches et le délai', async () => {

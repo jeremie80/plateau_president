@@ -1,5 +1,4 @@
 import {
-  MAX_DECKS,
   MAX_ROUNDS,
   MAX_TURN_SECONDS,
   MIN_TURN_SECONDS,
@@ -91,10 +90,10 @@ export function SettingsPanel({
     onChange(parsed.data);
   };
 
-  const autoLabel =
+  const deckInfo =
     effectiveDeckCount === null
-      ? 'Automatique'
-      : `Automatique (${effectiveDeckCount} jeu${effectiveDeckCount > 1 ? 'x' : ''})`;
+      ? ''
+      : ` (${effectiveDeckCount} jeu${effectiveDeckCount > 1 ? 'x' : ''}, ${effectiveDeckCount * 52} cartes)`;
 
   return (
     <section className="panel settings" aria-labelledby="settings-title">
@@ -111,24 +110,7 @@ export function SettingsPanel({
         onCommit={(rounds) => update({ rounds })}
         onInvalid={setError}
       />
-      <div className="field">
-        <label htmlFor="decks">Nombre de jeux</label>
-        <select
-          id="decks"
-          value={settings.deckCount ?? ''}
-          disabled={disabled}
-          onChange={(e) =>
-            update({ deckCount: e.target.value === '' ? null : Number(e.target.value) })
-          }
-        >
-          <option value="">{autoLabel}</option>
-          {Array.from({ length: MAX_DECKS }, (_, i) => i + 1).map((n) => (
-            <option key={n} value={n}>
-              {n} jeu{n > 1 ? 'x' : ''} ({n * 52} cartes)
-            </option>
-          ))}
-        </select>
-      </div>
+      <p className="hint">Nombre de jeux : automatique selon le nombre de joueurs{deckInfo}.</p>
       <div className="field field--inline">
         <input
           id="timer"

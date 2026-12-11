@@ -174,11 +174,11 @@ describe('salon : paramètres', () => {
     });
   });
 
-  it('affichent le nombre de jeux effectif selon les joueurs présents', () => {
+  it('affichent le nombre de jeux calculé selon les joueurs présents', () => {
     const { room, host } = roomWith(4);
     expect(room.view(host.id).effectiveDeckCount).toBe(1);
-    room.updateSettings(host.id, { ...defaultSettings(), deckCount: 3 });
-    expect(room.view(host.id).effectiveDeckCount).toBe(3);
+    for (let i = 0; i < 3; i++) room.join(`Extra${i}`);
+    expect(room.view(host.id).effectiveDeckCount).toBe(2);
   });
 
   it('n’affichent pas de nombre de jeux effectif sous 4 joueurs en mode automatique', () => {
