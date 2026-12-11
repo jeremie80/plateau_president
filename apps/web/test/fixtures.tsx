@@ -35,6 +35,7 @@ export function gameView(overrides: Partial<PlayerView> = {}): PlayerView {
   return {
     me: 'me',
     status: 'inRound',
+    endedEarly: false,
     phase: 'playing',
     roundNumber: 1,
     totalRounds: 3,

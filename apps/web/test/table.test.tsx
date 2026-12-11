@@ -262,3 +262,63 @@ describe('fins de manche et de partie', () => {
     expect(socket.emitted.at(-1)?.event).toBe('backToLobby');
   });
 });
+
+describe('arrêt de la partie par l’hôte', () => {
+  it('demande une confirmation dans la page avant d’arrêter', async () => {
+    const { socket } = await atTable();
+    await userEvent.click(screen.getByRole('button', { name: 'Mettre fin à la partie' }));
+    expect(socket.emitted).toHaveLength(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer l’arrêt' }));
+    expect(socket.emitted.at(-1)?.event).toBe('endGame');
+  });
+
+  it('peut être annulé', async () => {
+    const { socket } = await atTable();
+    await userEvent.click(screen.getByRole('button', { name: 'Mettre fin à la partie' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByRole('button', { name: 'Confirmer l’arrêt' })).not.toBeInTheDocument();
+    expect(socket.emitted).toHaveLength(0);
+  });
+
+  it('n’est pas proposé aux autres joueurs', async () => {
+    const app = renderApp({ withSession: true });
+    app.socket.responder = () => ({ ok: true, data: session });
+    await act(async () => {
+      app.socket.receive('connect');
+    });
+    await act(async () => {
+      app.socket.receive(
+        'room',
+        roomView({
+          status: 'playing',
+          hostId: 'b',
+          players: roomView().players.map((p) => ({ ...p, isHost: p.id === 'b' })),
+        }),
+      );
+      app.socket.receive('table', tableView());
+    });
+    expect(
+      screen.queryByRole('button', { name: 'Mettre fin à la partie' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('n’est plus proposé une fois la partie terminée, et le récapitulatif signale l’arrêt', async () => {
+    const results = [
+      {
+        roundNumber: 1,
+        ranking: ['b', 'me', 'd', 'c'],
+        titles: {
+          b: 'president',
+          me: 'vicePresident',
+          d: 'viceTrouDuCul',
+          c: 'trouDuCul',
+        } as const,
+      },
+    ];
+    await atTable({ status: 'gameOver', phase: 'over', endedEarly: true, results });
+    expect(
+      screen.queryByRole('button', { name: 'Mettre fin à la partie' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('Partie arrêtée par l’hôte après 1 manche.')).toBeInTheDocument();
+  });
+});

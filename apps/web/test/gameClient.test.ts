@@ -122,6 +122,7 @@ describe('client de jeu', () => {
     await client.giveBack(['c2', 'c3']);
     await client.nextRound();
     await client.backToLobby();
+    await client.endGame();
     expect(socket.emitted.map((e) => e.event)).toEqual([
       'updateSettings',
       'startGame',
@@ -130,6 +131,7 @@ describe('client de jeu', () => {
       'giveBack',
       'nextRound',
       'backToLobby',
+      'endGame',
     ]);
     expect(socket.emitted[2]!.args).toEqual([{ cardIds: ['c1'] }]);
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, createGame, startNextRound, type GameState } from '../src/game';
+import { applyAction, createGame, endGame, startNextRound, type GameState } from '../src/game';
 import { timeoutActions } from '../src/timeout';
 import { HISTORY_LIMIT, projectForPlayer } from '../src/view';
 import { NO_VARIANTS } from '../src/variants';
@@ -86,6 +86,12 @@ describe('vue d’un joueur', () => {
     expect(projectForPlayer(game, tdc).exchange?.mustGive).toBeNull();
     expect(projectForPlayer(game, viceTdc).exchange?.myTransfers).toHaveLength(1);
     expect(projectForPlayer(game, tdc).exchange?.waitingFor).toEqual([president, vice]);
+  });
+
+  it('indique une partie arrêtée par l’hôte', () => {
+    const game = createGame(players, rules, seededRng(3));
+    expect(projectForPlayer(game, 'ana').endedEarly).toBe(false);
+    expect(projectForPlayer(endGame(game), 'ana').endedEarly).toBe(true);
   });
 
   it('donne une main vide à un identifiant inconnu', () => {

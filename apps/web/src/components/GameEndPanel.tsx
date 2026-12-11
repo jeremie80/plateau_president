@@ -3,18 +3,30 @@ import { titleLabel } from '../presentation/format';
 
 interface GameEndPanelProps {
   readonly results: readonly RoundResult[];
+  readonly endedEarly: boolean;
   readonly nameOf: (id: string) => string;
   readonly isHost: boolean;
   readonly onBackToLobby: () => void;
 }
 
-export function GameEndPanel({ results, nameOf, isHost, onBackToLobby }: GameEndPanelProps) {
+export function GameEndPanel({
+  results,
+  endedEarly,
+  nameOf,
+  isHost,
+  onBackToLobby,
+}: GameEndPanelProps) {
   const last = results.at(-1);
   const players = last?.ranking ?? [];
   const presidencies = (id: string) => results.filter((r) => r.ranking[0] === id).length;
   return (
     <section className="panel game-end" aria-labelledby="game-end-title">
       <h2 id="game-end-title">Fin de la partie</h2>
+      {endedEarly && (
+        <p className="hint">
+          Partie arrêtée par l’hôte après {results.length} manche{results.length > 1 ? 's' : ''}.
+        </p>
+      )}
       <div className="table-scroll">
         <table aria-label="Récapitulatif des manches">
           <thead>

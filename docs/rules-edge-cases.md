@@ -70,4 +70,8 @@ Les choix ci-dessous suivent l'usage le plus courant.
 - En salon d'attente, un joueur déconnecté depuis plus de 60 s est retiré ; si c'était l'hôte,
   le rôle passe au joueur arrivé juste après.
 - Un salon dont tous les joueurs sont déconnectés depuis 10 minutes est supprimé.
+- **Arrêt de la partie par l'hôte** (bouton « Mettre fin à la partie », avec confirmation dans
+  la page) : la manche en cours est abandonnée, sans classement. Si au moins une manche est
+  terminée, tout le monde voit le récapitulatif des manches jouées (« Partie arrêtée par l'hôte
+  après N manches »), puis l'hôte ramène tout le monde au salon. Sinon, retour direct au salon.
 - Aucune persistance : un redémarrage du serveur efface les parties en cours (choix validé).

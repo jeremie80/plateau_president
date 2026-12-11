@@ -167,3 +167,22 @@ test('le pseudo d’un joueur encore connecté ne permet pas de prendre sa place
   await intruder.getByRole('button', { name: 'Rejoindre' }).click();
   await expect(intruder.getByRole('alert')).toContainText('Bob est déjà à la table');
 });
+
+test('l’hôte met fin à la partie après confirmation et tout le monde revient au salon', async ({
+  browser,
+}) => {
+  const pages = await Promise.all([0, 1, 2, 3].map(() => newPlayer(browser)));
+  const [host, ...guests] = pages as [Page, Page, Page, Page];
+  const code = await createRoom(host, 'Ana');
+  for (const [i, guest] of guests.entries())
+    await joinByLink(guest, code, ['Bob', 'Cléo', 'Dan'][i]!);
+  await host.getByRole('button', { name: 'Lancer la partie' }).click();
+  await expect(guests[0]!.getByRole('group', { name: 'Ta main' })).toBeVisible();
+
+  await expect(guests[0]!.getByRole('button', { name: 'Mettre fin à la partie' })).toHaveCount(0);
+  await host.getByRole('button', { name: 'Mettre fin à la partie' }).click();
+  await host.getByRole('button', { name: 'Confirmer l’arrêt' }).click();
+
+  for (const page of pages) await expect(page.getByRole('list', { name: 'Joueurs' })).toBeVisible();
+  await expect(host.getByRole('button', { name: 'Lancer la partie' })).toBeEnabled();
+});

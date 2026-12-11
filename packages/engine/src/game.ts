@@ -6,7 +6,7 @@ import { createExchangeRound, giveBackCards } from './exchange';
 import { assertPlayerCount, type PlayerId } from './players';
 import { randomIndex, type Rng } from './random';
 import { err, ok, type Result } from './result';
-import { applyPass, createRound, passTurn, playCards, type RoundState } from './round';
+import { applyPass, createRound, EMPTY_TRICK, passTurn, playCards, type RoundState } from './round';
 import { titlesFromRanking, type Title } from './titles';
 import type { Variants } from './variants';
 
@@ -31,6 +31,8 @@ export interface GameState {
   readonly round: RoundState;
   readonly results: readonly RoundResult[];
   readonly status: GameStatus;
+  /** Partie arrêtée par l'hôte avant la dernière manche. */
+  readonly endedEarly: boolean;
 }
 
 export type GameAction =
@@ -51,6 +53,7 @@ export function createGame(playerIds: readonly PlayerId[], rules: GameRules, rng
     round: createRound({ seats, hands, leader, variants: rules.variants }),
     results: [],
     status: 'inRound',
+    endedEarly: false,
   };
 }
 
@@ -69,6 +72,17 @@ export function startNextRound(game: GameState, rng: Rng): GameState {
       previousRanking: previous.ranking,
       variants: game.rules.variants,
     }),
+  };
+}
+
+/** Arrête la partie : la manche en cours est abandonnée, les manches terminées sont gardées. */
+export function endGame(game: GameState): GameState {
+  if (game.status === 'gameOver') return game;
+  return {
+    ...game,
+    status: 'gameOver',
+    endedEarly: true,
+    round: { ...game.round, phase: 'over', turn: null, trick: EMPTY_TRICK, exchange: null },
   };
 }
 

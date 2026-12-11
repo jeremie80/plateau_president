@@ -131,6 +131,26 @@ label {
   background: transparent;
 }
 
+.button--small {
+  min-height: 36px;
+  padding: 0.35rem 0.8rem;
+  margin-top: 0;
+  font-size: 0.85rem;
+}
+
+.button--danger {
+  background: var(--red);
+  border-color: var(--red);
+}
+
+.end-game {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
 .error {
   background: var(--danger-bg);
   border: 1px solid var(--red);

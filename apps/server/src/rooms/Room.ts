@@ -1,6 +1,7 @@
 import {
   applyAction,
   createGame,
+  endGame,
   err,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -191,9 +192,22 @@ export class Room {
     if (this.currentGame?.status !== 'gameOver') {
       return err(roomError('ROUND_IN_PROGRESS', 'La partie n’est pas terminée.'));
     }
+    this.returnToLobby();
+    return ok(null);
+  }
+
+  /** Arrêt par l'hôte : récapitulatif des manches terminées, ou retour direct au salon s'il n'y en a aucune. */
+  endGame(playerId: string): RoomResult {
+    if (playerId !== this.hostId) return err(notHost());
+    if (!this.currentGame) return err(roomError('NO_GAME', 'Aucune partie en cours.'));
+    if (this.currentGame.results.length === 0) this.returnToLobby();
+    else this.currentGame = endGame(this.currentGame);
+    return ok(null);
+  }
+
+  private returnToLobby(): void {
     this.currentGame = null;
     for (const player of this.roster.filter((p) => p.left)) this.leave(player.id);
-    return ok(null);
   }
 
   view(meId: string): RoomView {

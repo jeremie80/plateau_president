@@ -30,6 +30,7 @@ export interface ExchangeView {
 export interface PlayerView {
   readonly me: PlayerId;
   readonly status: GameStatus;
+  readonly endedEarly: boolean;
   readonly phase: RoundPhase;
   readonly roundNumber: number;
   readonly totalRounds: number;
@@ -55,6 +56,7 @@ export function projectForPlayer(game: GameState, me: PlayerId): PlayerView {
   return {
     me,
     status: game.status,
+    endedEarly: game.endedEarly,
     phase: round.phase,
     roundNumber: game.roundNumber,
     totalRounds: game.rules.rounds,

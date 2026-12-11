@@ -317,3 +317,43 @@ describe('salon : jeu', () => {
 function isPlaying(room: { game: { status: string } | null }): boolean {
   return room.game?.status === 'inRound';
 }
+
+describe('salon : arrêt de la partie par l’hôte', () => {
+  function playedOneRound() {
+    const { room, host, players } = roomWith(4);
+    room.updateSettings(host.id, { ...defaultSettings(), rounds: 3 });
+    room.start(host.id, seededRng(1));
+    while (isPlaying(room)) room.applyTimeout();
+    room.nextRound(host.id, seededRng(2));
+    return { room, host, players };
+  }
+
+  it('montre le récapitulatif des manches terminées', () => {
+    const { room, host } = playedOneRound();
+    expect(room.endGame(host.id).ok).toBe(true);
+    expect(room.game).toMatchObject({ status: 'gameOver', endedEarly: true });
+    expect(room.game!.results).toHaveLength(1);
+    expect(room.backToLobby(host.id).ok).toBe(true);
+  });
+
+  it('revient directement au salon si aucune manche n’est terminée', () => {
+    const { room, host, players } = roomWith(4);
+    room.start(host.id, seededRng(1));
+    room.leave(players[3]!.id);
+    expect(room.endGame(host.id).ok).toBe(true);
+    expect(room.status).toBe('lobby');
+    expect(room.game).toBeNull();
+    expect(room.players.map((p) => p.id)).not.toContain(players[3]!.id);
+  });
+
+  it('est réservé à l’hôte', () => {
+    const { room, players } = playedOneRound();
+    expect(room.endGame(players[1]!.id)).toMatchObject({ ok: false, error: { code: 'NOT_HOST' } });
+    expect(room.game!.status).toBe('inRound');
+  });
+
+  it('est refusé sans partie en cours', () => {
+    const { room, host } = roomWith(4);
+    expect(room.endGame(host.id)).toMatchObject({ ok: false, error: { code: 'NO_GAME' } });
+  });
+});

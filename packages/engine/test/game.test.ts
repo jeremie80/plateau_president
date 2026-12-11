@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from '../src/cards';
-import { applyAction, createGame, startNextRound, type GameState } from '../src/game';
+import { applyAction, createGame, endGame, startNextRound, type GameState } from '../src/game';
 import { timeoutActions } from '../src/timeout';
 import { NO_VARIANTS } from '../src/variants';
 import { seededRng, unwrap } from './helpers';
@@ -182,5 +182,38 @@ describe('délai de jeu dépassé', () => {
 
   it('ne propose rien hors d’une manche en cours', () => {
     expect(timeoutActions(playRoundToEnd(createGame(players, rules, seededRng(5))))).toEqual([]);
+  });
+});
+
+describe('arrêt anticipé de la partie', () => {
+  it('abandonne la manche en cours et termine la partie avec les manches déjà jouées', () => {
+    let game = playRoundToEnd(createGame(players, { ...rules, rounds: 3 }, seededRng(5)));
+    game = startNextRound(game, seededRng(6));
+    const ended = endGame(game);
+    expect(ended.status).toBe('gameOver');
+    expect(ended.endedEarly).toBe(true);
+    expect(ended.results).toEqual(game.results);
+    expect(ended.round.phase).toBe('over');
+    expect(ended.round.turn).toBeNull();
+  });
+
+  it('refuse ensuite toute action de jeu', () => {
+    const ended = endGame(createGame(players, rules, seededRng(5)));
+    expect(applyAction(ended, { type: 'pass', playerId: 'ana' })).toMatchObject({
+      ok: false,
+      error: { code: 'WRONG_PHASE' },
+    });
+  });
+
+  it('peut intervenir entre deux manches', () => {
+    const game = playRoundToEnd(createGame(players, { ...rules, rounds: 3 }, seededRng(5)));
+    expect(endGame(game)).toMatchObject({ status: 'gameOver', endedEarly: true });
+  });
+
+  it('ne change rien à une partie déjà terminée normalement', () => {
+    let game = playRoundToEnd(createGame(players, { ...rules, rounds: 1 }, seededRng(5)));
+    expect(game.endedEarly).toBe(false);
+    game = endGame(game);
+    expect(game.endedEarly).toBe(false);
   });
 });

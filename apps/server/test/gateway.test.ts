@@ -211,6 +211,18 @@ describe('passerelle temps réel', () => {
     expect(responses.some((r) => !r.ok && r.error.code === 'RATE_LIMITED')).toBe(true);
   });
 
+  it('laisse l’hôte mettre fin à la partie et prévient tout le monde', async () => {
+    const { sockets } = await tableOfFour();
+    await value((ack) => sockets[0]!.emit('startGame', ack));
+    expect(await call((ack) => sockets[1]!.emit('endGame', ack))).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_HOST' },
+    });
+    const backInLobby = nextEvent(sockets[2]!, 'table', (t) => t === null);
+    await value((ack) => sockets[0]!.emit('endGame', ack));
+    expect(await backInLobby).toBeNull();
+  });
+
   it('enchaîne paramètres, manche suivante et retour au salon sans planter', async () => {
     const { sockets } = await tableOfFour();
     const host = sockets[0]!;

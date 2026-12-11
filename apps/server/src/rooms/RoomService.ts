@@ -125,6 +125,10 @@ export class RoomService {
     return this.withMember(code, playerId, (room) => room.nextRound(playerId, this.deps.rng));
   }
 
+  endGame(code: string, playerId: string): ServiceResult {
+    return this.withMember(code, playerId, (room) => room.endGame(playerId));
+  }
+
   backToLobby(code: string, playerId: string): ServiceResult {
     return this.withMember(code, playerId, (room) => room.backToLobby(playerId));
   }

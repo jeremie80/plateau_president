@@ -89,6 +89,7 @@ export class GameClient {
   giveBack = (cardIds: string[]) => this.request('giveBack', { cardIds });
   nextRound = () => this.request('nextRound');
   backToLobby = () => this.request('backToLobby');
+  endGame = () => this.request('endGame');
   dismissNotice = () => this.update({ notice: null });
 
   private async resumeCurrent(): Promise<void> {

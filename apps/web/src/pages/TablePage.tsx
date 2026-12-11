@@ -1,5 +1,6 @@
 import type { RoomView, TableView } from '@president/protocol';
 import { Countdown } from '../components/Countdown';
+import { EndGameControl } from '../components/EndGameControl';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { ExchangePanel } from '../components/ExchangePanel';
 import { GameEndPanel } from '../components/GameEndPanel';
@@ -43,6 +44,9 @@ export function TablePage({ table, room }: { table: TableView; room: RoomView })
         {game.revolution && (
           <p className="revolution">Révolution en cours : le 2 est la plus forte !</p>
         )}
+        {isHost && game.status !== 'gameOver' && (
+          <EndGameControl pending={pending} onConfirm={() => void run(() => client.endGame())} />
+        )}
       </header>
 
       <Seats
@@ -58,6 +62,7 @@ export function TablePage({ table, room }: { table: TableView; room: RoomView })
           {game.status === 'gameOver' ? (
             <GameEndPanel
               results={game.results}
+              endedEarly={game.endedEarly}
               nameOf={nameOf}
               isHost={isHost}
               onBackToLobby={() => void run(() => client.backToLobby())}

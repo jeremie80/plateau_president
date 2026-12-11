@@ -335,3 +335,21 @@ describe('jeu et délais', () => {
 function isPlaying(room: { game: { status: string } | null }): boolean {
   return room.game?.status === 'inRound';
 }
+
+describe('arrêt de la partie', () => {
+  it('arrête les minuteurs : plus aucune action automatique', () => {
+    const { service, host } = setup(4);
+    unwrap(service.startGame(host.code, host.playerId));
+    unwrap(service.endGame(host.code, host.playerId));
+    expect(service.room(host.code)!.status).toBe('lobby');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('refuse un joueur hors du salon', () => {
+    const { service, host } = setup(4);
+    expect(service.endGame(host.code, 'intrus')).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_IN_ROOM' },
+    });
+  });
+});

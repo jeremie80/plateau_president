@@ -51,6 +51,7 @@ export interface ClientToServerEvents {
   giveBack: (payload: { cardIds: string[] }, ack: AckCallback) => void;
   nextRound: (ack: AckCallback) => void;
   backToLobby: (ack: AckCallback) => void;
+  endGame: (ack: AckCallback) => void;
 }
 
 export interface ServerToClientEvents {
