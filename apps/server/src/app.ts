@@ -24,7 +24,7 @@ export interface GameServer {
 export function createGameServer(options: GameServerOptions = {}): GameServer {
   const serveStatic = options.staticDir ? createStaticHandler(options.staticDir) : null;
   const http = createServer((request, response) => {
-    if (request.url === '/health') {
+    if (request.url === '/healthz') {
       send(response, 200, 'application/json', JSON.stringify({ status: 'ok' }));
       return;
     }

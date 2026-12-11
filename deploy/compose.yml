@@ -1,0 +1,36 @@
+# deploy/compose.yml — envoyé sur le VPS par cd.yml (put-compose), validé par deploy.sh.
+# Aucun `ports:` (Traefik est la seule entrée), jamais `build:`, pas de certresolver.
+# Traefik relaie nativement les connexions WebSocket de Socket.IO : aucun réglage dédié.
+
+name: president
+
+services:
+  app:
+    image: ghcr.io/jeremie80/plateau-president:${IMAGE_TAG:?IMAGE_TAG manquant}
+    container_name: president
+    restart: unless-stopped
+    env_file: .env
+
+    networks:
+      - proxy
+
+    # Node : 512m par convention, à ajuster d'après `docker stats` (état en mémoire, sans base).
+    mem_limit: 512m
+
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+    # Le HEALTHCHECK est déclaré dans le Dockerfile : `up --wait` s'appuie dessus.
+
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.president.rule=Host(`president.lbjr.io`)
+      - traefik.http.routers.president.entrypoints=websecure
+      - traefik.http.services.president.loadbalancer.server.port=3000
+
+networks:
+  proxy:
+    external: true

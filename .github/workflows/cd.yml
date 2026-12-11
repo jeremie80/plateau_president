@@ -1,0 +1,144 @@
+# Déploiement sur le VPS lbjr.io (president.lbjr.io).
+#
+# Lancé UNIQUEMENT par le bouton « Run workflow » : le lancement vaut approbation.
+# Déclenchement manuel volontaire, même en dépôt public :
+# jamais de déclenchement automatique (push, workflow_run).
+#
+# Entrée sha : vide = dernier commit de main ; un SHA plus ancien = retour arrière.
+# Refus si la CI de ce SHA n'est pas verte sur main, ou si son image est absente.
+#
+# Secrets du dépôt : VPS_HOST, VPS_USER (= deploy), VPS_SSH_KEY,
+# VPS_SSH_KNOWN_HOSTS, VPS_SSH_PORT (facultatif, 22 par défaut).
+name: CD
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'SHA complet à déployer (vide = dernier commit de main)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+  actions: read
+
+concurrency:
+  group: deploy-president
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Déterminer et valider le SHA
+        id: cible
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPOT: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          ENTREE: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::Lancer le déploiement depuis la branche main."; exit 1
+          fi
+          if [ -z "$ENTREE" ]; then
+            SHA=$(gh api "repos/$DEPOT/commits/main" --jq .sha)
+          else
+            SHA="$ENTREE"
+          fi
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::SHA invalide : 40 caractères hexadécimaux en minuscules attendus."; exit 1
+          fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${DEPOT,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Vérifier que la CI est verte sur ce SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPOT: ${{ github.repository }}
+          SHA: ${{ steps.cible.outputs.sha }}
+        run: |
+          set -euo pipefail
+          n=$(gh api "repos/$DEPOT/actions/workflows/ci.yml/runs?head_sha=$SHA&branch=main&event=push&status=success&per_page=1" --jq .total_count)
+          if [ "$n" -lt 1 ]; then
+            echo "::error::Aucune CI réussie sur main pour $SHA : déploiement refusé."; exit 1
+          fi
+
+      - name: Vérifier que l'image existe sur GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTEUR: ${{ github.actor }}
+          IMAGE: ${{ steps.cible.outputs.image }}
+          SHA: ${{ steps.cible.outputs.sha }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$ACTEUR" --password-stdin >/dev/null
+          if ! docker manifest inspect "$IMAGE:$SHA" >/dev/null; then
+            echo "::error::Image $IMAGE:$SHA introuvable sur GHCR."; exit 1
+          fi
+          docker logout ghcr.io >/dev/null
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.cible.outputs.sha }}
+          persist-credentials: false
+
+      - name: Préparer SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$VPS_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Envoyer le compose
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+        run: |
+          set -euo pipefail
+          ssh -p "${VPS_SSH_PORT:-22}" -i ~/.ssh/deploy \
+              -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              "$VPS_USER@$VPS_HOST" put-compose < deploy/compose.yml
+
+      - name: Déployer
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          GH_TOKEN: ${{ github.token }}
+          ACTEUR: ${{ github.actor }}
+          SHA: ${{ steps.cible.outputs.sha }}
+        run: |
+          set -euo pipefail
+          # Jeton éphémère sur l'entrée standard, jamais en argument.
+          printf '%s\n' "$GH_TOKEN" | ssh -p "${VPS_SSH_PORT:-22}" -i ~/.ssh/deploy \
+              -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              "$VPS_USER@$VPS_HOST" "deploy $SHA $ACTEUR"
+
+      - name: Résumé
+        if: always()
+        env:
+          SHA: ${{ steps.cible.outputs.sha }}
+          ISSUE: ${{ job.status }}
+        run: |
+          {
+            echo "### Déploiement de president"
+            echo "- SHA : \`${SHA:-indéterminé}\`"
+            echo "- Résultat : **${ISSUE}**"
+            echo "- URL : https://president.lbjr.io"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Effacer la clé
+        if: always()
+        run: rm -f ~/.ssh/deploy

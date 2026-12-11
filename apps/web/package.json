@@ -13,10 +13,7 @@
   },
   "dependencies": {
     "@president/engine": "*",
-    "@president/protocol": "*",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "socket.io-client": "^4.8.4"
+    "@president/protocol": "*"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^8.0.0",
@@ -26,6 +23,9 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^29.1.1",
-    "vite": "^8.4.2"
+    "vite": "^8.4.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "socket.io-client": "^4.8.4"
   }
 }

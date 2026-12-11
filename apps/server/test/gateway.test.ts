@@ -198,7 +198,7 @@ describe('passerelle temps réel', () => {
   });
 
   it('expose un point de santé', async () => {
-    const health = await fetch(`${url}/health`);
+    const health = await fetch(`${url}/healthz`);
     expect(health.status).toBe(200);
     expect(await health.json()).toEqual({ status: 'ok' });
   });

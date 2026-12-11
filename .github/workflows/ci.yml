@@ -1,0 +1,116 @@
+# Chaque push et pull request : contrôles complets (format, lint, types, tests + couverture, build, e2e).
+# Sur push vers main uniquement : publication de l'image ghcr.io/<owner>/<repo>:<sha>.
+# Le CD ne déploie QUE des images publiées ici, par leur SHA.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      # Seuils de couverture bloquants : moteur 95 %, serveur 85 %, web 70 %.
+      - run: npm run test:coverage
+      - run: npm run build
+
+  e2e:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Image officielle Playwright : navigateurs et dépendances système inclus, aucun apt.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:e2e
+        env:
+          CI: 'true'
+          HOME: /root
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
+
+  image:
+    needs: [checks, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Nom de l'image en minuscules
+        id: image
+        env:
+          DEPOT: ${{ github.repository }}
+        run: echo "nom=ghcr.io/${DEPOT,,}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile
+          push: true
+          tags: |
+            ${{ steps.image.outputs.nom }}:${{ github.sha }}
+            ${{ steps.image.outputs.nom }}:latest
+          # Lie le paquet au dépôt : le GITHUB_TOKEN du CD pourra le lire.
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Résumé
+        env:
+          NOM: ${{ steps.image.outputs.nom }}
+          SHA: ${{ github.sha }}
+        run: |
+          {
+            echo "### Image publiée"
+            echo "\`${NOM}:${SHA}\`"
+            echo
+            echo "Déployer : Actions → CD → Run workflow (SHA vide = ce commit)."
+          } >> "$GITHUB_STEP_SUMMARY"

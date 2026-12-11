@@ -17,7 +17,7 @@ export default defineConfig({
   ],
   webServer: {
     command: `npm run build && PORT=${PORT} STATIC_DIR=apps/web/dist node apps/server/dist/main.js`,
-    url: `http://localhost:${PORT}/health`,
+    url: `http://localhost:${PORT}/healthz`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },
