@@ -1,0 +1,101 @@
+import { handOf } from './hands';
+import type { Card, Rank } from './cards';
+import type { Combination } from './combination';
+import type { GameState, GameStatus, RoundResult } from './game';
+import { sortByStrength } from './ordering';
+import type { PlayerId } from './players';
+import { isActive, type CardTransfer, type HistoryEntry, type RoundPhase } from './round';
+import type { Title } from './titles';
+import type { Variants } from './variants';
+
+export const HISTORY_LIMIT = 15;
+
+export interface SeatView {
+  readonly id: PlayerId;
+  readonly cardCount: number;
+  /** Titre obtenu à la manche précédente. */
+  readonly title: Title | null;
+  readonly isTurn: boolean;
+  readonly hasPassed: boolean;
+  readonly isOut: boolean;
+}
+
+export interface ExchangeView {
+  /** Nombre de cartes que ce joueur doit encore rendre, ou null s'il n'a rien à rendre. */
+  readonly mustGive: number | null;
+  readonly waitingFor: readonly PlayerId[];
+  readonly myTransfers: readonly CardTransfer[];
+}
+
+export interface PlayerView {
+  readonly me: PlayerId;
+  readonly status: GameStatus;
+  readonly phase: RoundPhase;
+  readonly roundNumber: number;
+  readonly totalRounds: number;
+  readonly variants: Variants;
+  readonly revolution: boolean;
+  readonly seats: readonly SeatView[];
+  readonly hand: readonly Card[];
+  readonly trick: {
+    readonly current: Combination | null;
+    readonly cards: readonly Card[];
+    readonly lastPlayerId: PlayerId | null;
+    readonly orNothingRank: Rank | null;
+  };
+  readonly history: readonly HistoryEntry[];
+  readonly exchange: ExchangeView | null;
+  readonly results: readonly RoundResult[];
+}
+
+export function projectForPlayer(game: GameState, me: PlayerId): PlayerView {
+  const { round } = game;
+  const previousTitles =
+    game.status === 'inRound' ? game.results.at(-1)?.titles : game.results.at(-2)?.titles;
+  return {
+    me,
+    status: game.status,
+    phase: round.phase,
+    roundNumber: game.roundNumber,
+    totalRounds: game.rules.rounds,
+    variants: game.rules.variants,
+    revolution: round.revolution,
+    seats: round.seats.map((id) => ({
+      id,
+      cardCount: handOf(round.hands, id).length,
+      title: previousTitles?.[id] ?? null,
+      isTurn: round.turn === id,
+      hasPassed: round.trick.passed.includes(id),
+      isOut: !isActive(round, id),
+    })),
+    hand: sortByStrength(handOf(round.hands, me), round.revolution),
+    trick: {
+      current: round.trick.current,
+      cards: lastPlayedCards(round.history, round.trick.current !== null),
+      lastPlayerId: round.trick.lastPlayerId,
+      orNothingRank: round.trick.orNothingRank,
+    },
+    history: round.history.slice(-HISTORY_LIMIT),
+    exchange: exchangeView(game, me),
+    results: game.results,
+  };
+}
+
+function lastPlayedCards(
+  history: readonly HistoryEntry[],
+  trickInProgress: boolean,
+): readonly Card[] {
+  if (!trickInProgress) return [];
+  const lastPlay = history.findLast((entry) => entry.type === 'play');
+  return lastPlay?.type === 'play' ? lastPlay.cards : [];
+}
+
+function exchangeView(game: GameState, me: PlayerId): ExchangeView | null {
+  const { exchange } = game.round;
+  if (!exchange) return null;
+  return {
+    mustGive: exchange.pending.find((p) => p.giverId === me)?.count ?? null,
+    waitingFor: exchange.pending.map((p) => p.giverId),
+    myTransfers: exchange.transfers.filter((t) => t.fromId === me || t.toId === me),
+  };
+}
