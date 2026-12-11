@@ -60,7 +60,13 @@ Les choix ci-dessous suivent l'usage le plus courant.
 ## Côté serveur
 
 - Un joueur qui quitte une partie en cours garde sa place (déconnecté) ; il est retiré au
-  retour au salon.
+  retour au salon s'il n'est pas revenu.
+- **Reprise de place par pseudo** : rejoindre le salon avec le pseudo d'un joueur
+  _déconnecté_ (casse ignorée) rend sa place, sa main et son titre, depuis n'importe quel
+  appareil, en partie comme au salon d'attente. Un nouveau jeton est remis et l'ancien
+  est invalidé. Si ce joueur est encore connecté, la demande est refusée. Faute de comptes, le
+  pseudo fait foi : quelqu'un qui connaît le code du salon et le pseudo d'un joueur
+  déconnecté peut prendre sa place (compromis accepté pour un jeu entre amis).
 - En salon d'attente, un joueur déconnecté depuis plus de 60 s est retiré ; si c'était l'hôte,
   le rôle passe au joueur arrivé juste après.
 - Un salon dont tous les joueurs sont déconnectés depuis 10 minutes est supprimé.

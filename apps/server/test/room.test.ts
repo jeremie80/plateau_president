@@ -31,7 +31,10 @@ describe('salon : arrivée des joueurs', () => {
 
   it('refuse un pseudo déjà pris, sans tenir compte de la casse', () => {
     const { room } = roomWith(2);
-    expect(room.join('ana')).toMatchObject({ ok: false, error: { code: 'NICKNAME_TAKEN' } });
+    expect(room.join('ana')).toMatchObject({
+      ok: false,
+      error: { code: 'NICKNAME_TAKEN', message: 'Ce pseudo est déjà pris dans ce salon.' },
+    });
   });
 
   it('refuse un 16e joueur', () => {
@@ -49,6 +52,64 @@ describe('salon : arrivée des joueurs', () => {
   it('ne divulgue jamais les jetons dans la vue', () => {
     const { room, players } = roomWith(2);
     expect(JSON.stringify(room.view(players[0]!.id))).not.toContain(players[1]!.token);
+  });
+});
+
+describe('salon : reprise de place par pseudo', () => {
+  it('rend sa place et sa main à un joueur déconnecté qui revient avec son pseudo pendant la partie', () => {
+    const { room, players, host } = roomWith(4);
+    room.start(host.id, seededRng(1));
+    const bob = players[1]!;
+    const hand = room.game!.round.hands[bob.id];
+    room.setConnected(bob.id, false);
+    const result = room.join('BOB');
+    expect(result).toMatchObject({
+      ok: true,
+      value: { id: bob.id, nickname: 'Bob', connected: true },
+    });
+    expect(room.game!.round.hands[bob.id]).toBe(hand);
+    expect(room.players).toHaveLength(4);
+  });
+
+  it('invalide l’ancien jeton et en remet un nouveau', () => {
+    const { room, players, host } = roomWith(4);
+    room.start(host.id, seededRng(1));
+    const bob = players[1]!;
+    const oldToken = bob.token;
+    room.setConnected(bob.id, false);
+    const result = room.join('Bob');
+    if (!result.ok) throw new Error(result.error.message);
+    expect(result.value.token).not.toBe(oldToken);
+    expect(room.findByToken(oldToken)).toBeUndefined();
+    expect(room.findByToken(result.value.token)?.id).toBe(bob.id);
+  });
+
+  it('rend sa place à un joueur qui avait quitté la partie', () => {
+    const { room, players, host } = roomWith(4);
+    room.start(host.id, seededRng(1));
+    room.leave(players[2]!.id);
+    expect(room.join('Cléo')).toMatchObject({
+      ok: true,
+      value: { id: players[2]!.id, left: false },
+    });
+  });
+
+  it('refuse le pseudo d’un joueur encore connecté, en le nommant', () => {
+    const { room, host } = roomWith(4);
+    room.start(host.id, seededRng(1));
+    const result = room.join('bob');
+    expect(result).toMatchObject({ ok: false, error: { code: 'NICKNAME_TAKEN' } });
+    expect(result.ok ? '' : result.error.message).toContain('Bob est déjà à la table');
+  });
+
+  it('rend sa place à un joueur déconnecté du salon d’attente, même salon complet', () => {
+    const room = new Room('ABCDE', sequentialIds());
+    const joined = Array.from({ length: 15 }, (_, i) => room.join(`J${i}`));
+    const first = joined[3]!;
+    if (!first.ok) throw new Error('setup');
+    room.setConnected(first.value.id, false);
+    expect(room.join('j3')).toMatchObject({ ok: true, value: { id: first.value.id } });
+    expect(room.players).toHaveLength(15);
   });
 });
 

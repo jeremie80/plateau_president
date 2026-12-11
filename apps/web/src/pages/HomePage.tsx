@@ -18,10 +18,11 @@ function firstIssue(result: {
 export function HomePage() {
   const { client } = useGame();
   const [createNickname, setCreateNickname] = useState('');
-  const [joinNickname, setJoinNickname] = useState('');
   const [code, setCode] = useState(codeFromPath);
-  const { error, setError, pending, run } = useAction();
   const lastKnown = client.lastKnownSession();
+  const returningHere = lastKnown !== null && lastKnown.session.code === codeFromPath();
+  const [joinNickname, setJoinNickname] = useState(returningHere ? lastKnown.nickname : '');
+  const { error, setError, pending, run } = useAction();
 
   const create = (event: FormEvent) => {
     event.preventDefault();
@@ -46,14 +47,28 @@ export function HomePage() {
         <p>Le jeu de cartes entre amis, en ligne. De 4 à 15 joueurs, sans inscription.</p>
       </header>
       <ErrorMessage message={error} />
-      {lastKnown && (
-        <button
-          type="button"
-          className="button button--ghost"
-          onClick={() => void run(() => client.resumeLast())}
-        >
-          Reprendre ma partie ({lastKnown.session.code}, {lastKnown.nickname})
-        </button>
+      {returningHere ? (
+        <section className="panel panel--highlight">
+          <p>Tu jouais dans ce salon en tant que {lastKnown.nickname}.</p>
+          <button
+            type="button"
+            className="button button--primary"
+            disabled={pending}
+            onClick={() => void run(() => client.resumeLast())}
+          >
+            Reprendre ma place
+          </button>
+        </section>
+      ) : (
+        lastKnown && (
+          <button
+            type="button"
+            className="button button--ghost"
+            onClick={() => void run(() => client.resumeLast())}
+          >
+            Reprendre ma partie ({lastKnown.session.code}, {lastKnown.nickname})
+          </button>
+        )
       )}
       <div className="home__forms">
         <form className="panel" onSubmit={join}>
@@ -78,6 +93,9 @@ export function HomePage() {
           <button type="submit" className="button" disabled={pending}>
             Rejoindre
           </button>
+          <p className="hint">
+            Tu as quitté une partie ? Rejoins avec le même pseudo pour reprendre ta place.
+          </p>
         </form>
         <form className="panel" onSubmit={create}>
           <h2>Nouveau salon</h2>

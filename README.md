@@ -74,6 +74,8 @@ plusieurs dans un même navigateur :
 Astuces :
 
 - Recharger un onglet en pleine partie reprend la même place et la même main.
+- Un joueur parti (onglet fermé, autre appareil) revient en rejoignant le salon avec **le même
+  pseudo** : il retrouve sa place et sa main, tant que sa place est déconnectée.
 - Pour garder les 4 joueurs visibles en même temps, utiliser 4 fenêtres côte à côte, ou une
   fenêtre normale et des fenêtres de navigation privée.
 - Désactiver le **Délai pour jouer** dans les paramètres pour tester sans être pressé.

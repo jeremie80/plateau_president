@@ -28,7 +28,8 @@ import type { IdFactory } from './ids';
 export interface RoomPlayer {
   readonly id: string;
   readonly nickname: string;
-  readonly token: string;
+  /** Secret de reconnexion ; renouvelé quand la place est reprise par pseudo. */
+  token: string;
   connected: boolean;
   /** A quitté la partie en cours : sa place est conservée jusqu'au retour au salon. */
   left: boolean;
@@ -66,15 +67,14 @@ export class Room {
     return this.currentSettings;
   }
 
+  /** Un pseudo déjà présent reprend sa place si son joueur est déconnecté (pas de comptes : le pseudo fait foi). */
   join(nickname: string): RoomResult<RoomPlayer> {
+    const existing = this.findByNickname(nickname);
+    if (existing) return this.reclaim(existing);
     if (this.currentGame)
       return err(roomError('GAME_IN_PROGRESS', 'Une partie est déjà en cours.'));
     if (this.roster.length >= MAX_PLAYERS) {
       return err(roomError('ROOM_FULL', `Le salon est complet (${MAX_PLAYERS} joueurs).`));
-    }
-    const wanted = nickname.toLocaleLowerCase('fr');
-    if (this.roster.some((p) => p.nickname.toLocaleLowerCase('fr') === wanted)) {
-      return err(roomError('NICKNAME_TAKEN', 'Ce pseudo est déjà pris dans ce salon.'));
     }
     const player: RoomPlayer = {
       id: this.ids.playerId(),
@@ -84,6 +84,24 @@ export class Room {
       left: false,
     };
     this.roster.push(player);
+    return ok(player);
+  }
+
+  private findByNickname(nickname: string): RoomPlayer | undefined {
+    const wanted = nickname.toLocaleLowerCase('fr');
+    return this.roster.find((p) => p.nickname.toLocaleLowerCase('fr') === wanted);
+  }
+
+  private reclaim(player: RoomPlayer): RoomResult<RoomPlayer> {
+    if (player.connected) {
+      const message = this.currentGame
+        ? `${player.nickname} est déjà à la table : ce pseudo est utilisé par un joueur connecté.`
+        : 'Ce pseudo est déjà pris dans ce salon.';
+      return err(roomError('NICKNAME_TAKEN', message));
+    }
+    player.token = this.ids.token();
+    player.connected = true;
+    player.left = false;
     return ok(player);
   }
 

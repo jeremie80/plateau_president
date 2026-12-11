@@ -81,6 +81,33 @@ describe('écran d’accueil', () => {
     await waitFor(() => expect(socket.emitted.some((e) => e.event === 'resume')).toBe(true));
   });
 
+  it('invite à reprendre sa place en arrivant par le lien d’un salon où l’on jouait', async () => {
+    const { socket } = renderApp({
+      path: '/r/QWERT',
+      lastKnown: { code: 'QWERT', nickname: 'Bob' },
+    });
+    expect(screen.getByText('Tu jouais dans ce salon en tant que Bob.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Ton pseudo', { selector: '#join-nickname' })).toHaveValue('Bob');
+    socket.responder = () => ({ ok: true, data: session });
+    await userEvent.click(screen.getByRole('button', { name: 'Reprendre ma place' }));
+    expect(socket.emitted[0]?.event).toBe('resume');
+  });
+
+  it('ne propose pas de reprise ciblée pour un autre salon', () => {
+    renderApp({ path: '/r/QWERT', lastKnown: { code: 'ABCDE', nickname: 'Bob' } });
+    expect(screen.queryByRole('button', { name: 'Reprendre ma place' })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Reprendre ma partie (ABCDE, Bob)' }),
+    ).toBeInTheDocument();
+  });
+
+  it('explique qu’on reprend sa place en rejoignant avec le même pseudo', () => {
+    renderApp();
+    expect(
+      screen.getByText(/rejoins avec le même pseudo pour reprendre ta place/i),
+    ).toBeInTheDocument();
+  });
+
   it('signale la perte de connexion', async () => {
     const { socket } = renderApp();
     await act(async () => {

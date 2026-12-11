@@ -306,6 +306,16 @@ button.card:disabled {
 
 /* --- Accueil --- */
 
+.panel--highlight {
+  border-color: var(--gold);
+  text-align: center;
+}
+
+.panel--highlight p {
+  margin: 0;
+  font-weight: 600;
+}
+
 .home {
   max-width: 760px;
 }

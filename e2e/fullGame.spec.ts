@@ -118,3 +118,52 @@ test('un pseudo déjà pris est refusé avec une explication', async ({ browser 
   await guest.getByRole('button', { name: 'Rejoindre' }).click();
   await expect(guest.getByRole('alert')).toContainText('Ce pseudo est déjà pris');
 });
+
+test('un joueur parti reprend sa place et sa main depuis un autre navigateur avec son pseudo', async ({
+  browser,
+}) => {
+  const pages = await Promise.all([0, 1, 2, 3].map(() => newPlayer(browser)));
+  const [host, ...guests] = pages as [Page, Page, Page, Page];
+  const code = await createRoom(host, 'Ana');
+  for (const [i, guest] of guests.entries())
+    await joinByLink(guest, code, ['Bob', 'Cléo', 'Dan'][i]!);
+  await host.getByRole('button', { name: 'Lancer la partie' }).click();
+
+  const bob = guests[0]!;
+  const hand = bob.getByRole('group', { name: 'Ta main' });
+  await expect(hand).toBeVisible();
+  const before = await hand.getByRole('button').allTextContents();
+  await bob.context().close();
+  await expect(host.getByRole('list', { name: 'Joueurs autour de la table' })).toContainText(
+    'déconnecté',
+  );
+
+  const elsewhere = await newPlayer(browser);
+  await elsewhere.goto(`/r/${code}`);
+  await elsewhere.locator('#join-nickname').fill('bob');
+  await elsewhere.getByRole('button', { name: 'Rejoindre' }).click();
+  const newHand = elsewhere.getByRole('group', { name: 'Ta main' });
+  await expect(newHand).toBeVisible();
+  expect(await newHand.getByRole('button').allTextContents()).toEqual(before);
+  await expect(host.getByRole('list', { name: 'Joueurs autour de la table' })).not.toContainText(
+    'déconnecté',
+  );
+});
+
+test('le pseudo d’un joueur encore connecté ne permet pas de prendre sa place', async ({
+  browser,
+}) => {
+  const pages = await Promise.all([0, 1, 2, 3].map(() => newPlayer(browser)));
+  const [host, ...guests] = pages as [Page, Page, Page, Page];
+  const code = await createRoom(host, 'Ana');
+  for (const [i, guest] of guests.entries())
+    await joinByLink(guest, code, ['Bob', 'Cléo', 'Dan'][i]!);
+  await host.getByRole('button', { name: 'Lancer la partie' }).click();
+  await expect(guests[0]!.getByRole('group', { name: 'Ta main' })).toBeVisible();
+
+  const intruder = await newPlayer(browser);
+  await intruder.goto(`/r/${code}`);
+  await intruder.locator('#join-nickname').fill('Bob');
+  await intruder.getByRole('button', { name: 'Rejoindre' }).click();
+  await expect(intruder.getByRole('alert')).toContainText('Bob est déjà à la table');
+});

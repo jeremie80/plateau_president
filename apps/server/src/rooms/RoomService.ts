@@ -69,8 +69,6 @@ export class RoomService {
       return err(roomError('SESSION_NOT_FOUND', 'Ta place dans ce salon n’existe plus.'));
     room.value.setConnected(player.id, true);
     player.left = false;
-    this.timersOf(room.value).cancelKick(player.id);
-    this.timersOf(room.value).cancelCleanup();
     return this.enter(room.value, ok(player));
   }
 
@@ -161,6 +159,9 @@ export class RoomService {
       if (room.isEmpty()) this.deleteRoom(room);
       return joined;
     }
+    const timers = this.timersOf(room);
+    timers.cancelKick(joined.value.id);
+    timers.cancelCleanup();
     this.changed(room);
     return ok({ code: room.code, token: joined.value.token, playerId: joined.value.id });
   }

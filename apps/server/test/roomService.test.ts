@@ -113,6 +113,42 @@ describe('reconnexion', () => {
   });
 });
 
+describe('reprise de place par pseudo', () => {
+  it('rend sa place et sa main, depuis un autre appareil, au joueur déconnecté en pleine partie', () => {
+    const { service, host, others } = setup(4);
+    unwrap(service.startGame(host.code, host.playerId));
+    const bob = others[0]!;
+    const hand = service.tableView(bob.code, bob.playerId)!.game.hand;
+    service.disconnect(bob.code, bob.playerId);
+    const back = unwrap(service.joinRoom(bob.code, 'bob'));
+    expect(back.playerId).toBe(bob.playerId);
+    expect(back.token).not.toBe(bob.token);
+    expect(service.tableView(back.code, back.playerId)!.game.hand).toEqual(hand);
+    expect(service.resume(bob.code, bob.token)).toMatchObject({
+      ok: false,
+      error: { code: 'SESSION_NOT_FOUND' },
+    });
+  });
+
+  it('annule le retrait du salon d’attente prévu pour le joueur déconnecté', () => {
+    const { service, others } = setup(3);
+    const bob = others[0]!;
+    service.disconnect(bob.code, bob.playerId);
+    unwrap(service.joinRoom(bob.code, 'Bob'));
+    vi.advanceTimersByTime(LOBBY_GRACE_MS * 2);
+    expect(service.room(bob.code)!.find(bob.playerId)?.connected).toBe(true);
+  });
+
+  it('annule la suppression d’un salon dont tout le monde était parti', () => {
+    const { service, host, all } = setup(4);
+    unwrap(service.startGame(host.code, host.playerId));
+    for (const s of all) service.disconnect(s.code, s.playerId);
+    unwrap(service.joinRoom(host.code, 'Ana'));
+    vi.advanceTimersByTime(ROOM_TTL_MS * 2);
+    expect(service.room(host.code)).toBeDefined();
+  });
+});
+
 describe('départs et nettoyage', () => {
   it('retire du salon d’attente un joueur déconnecté trop longtemps, et transfère l’hôte', () => {
     const { service, host, others } = setup(3);

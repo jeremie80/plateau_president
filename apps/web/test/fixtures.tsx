@@ -71,10 +71,24 @@ function memory(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
   };
 }
 
-export function renderApp(options: { path?: string; withSession?: boolean } = {}) {
+export function renderApp(
+  options: {
+    path?: string;
+    withSession?: boolean;
+    lastKnown?: { code: string; nickname: string };
+  } = {},
+) {
   window.history.replaceState(null, '', options.path ?? '/');
   const socket = new FakeSocket();
-  const store = new SessionStore(memory(), memory());
+  const browser = memory();
+  if (options.lastKnown) {
+    const { code, nickname } = options.lastKnown;
+    browser.setItem(
+      'president.lastSession',
+      JSON.stringify({ session: { ...session, code }, nickname }),
+    );
+  }
+  const store = new SessionStore(memory(), browser);
   if (options.withSession) store.save(session, 'Ana');
   const client = new GameClient(socket, store);
   const utils = render(
