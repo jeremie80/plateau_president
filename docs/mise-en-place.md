@@ -7,8 +7,8 @@ dans l'ordre. Cocher au fur et à mesure.
 | ------------ | -------------------------------------------------- |
 | Projet       | `president`                                        |
 | URL          | https://president.lbjr.io                          |
-| Dépôt        | `jeremie80/plateau-president`                      |
-| Image        | `ghcr.io/jeremie80/plateau-president` (minuscules) |
+| Dépôt        | `jeremie80/plateau_president`                      |
+| Image        | `ghcr.io/jeremie80/plateau_president` (minuscules) |
 | Dossier VPS  | `/opt/stacks/president`                            |
 | Base         | aucune (`postgres`, `mariadb` ou aucune)           |
 | Port interne | 3000                                               |
@@ -87,7 +87,7 @@ ssh monvps 'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub'   # doit être ide
 
 Après le premier passage vert de la CI sur `main` :
 
-- [ ] github.com → Packages → `plateau-president` → Package settings : le dépôt `jeremie80/plateau-president`
+- [ ] github.com → Packages → `plateau_president` → Package settings : le dépôt `jeremie80/plateau_president`
       apparaît dans « Manage Actions access » avec le rôle **Read** au minimum.
 
 ## 6. Gestionnaire de mots de passe
@@ -101,16 +101,6 @@ Après le premier passage vert de la CI sur `main` :
 Actions → **CD** → Run workflow · branche `main` · SHA vide.
 Le résumé du job donne le SHA déployé ; l'historique est dans
 `/opt/stacks/president/deploiements.log`.
-
-## 8. Avant tout : créer le dépôt GitHub
-
-`gh` n'est pas installé sur le Mac : créer à la main le dépôt **public**
-`jeremie80/plateau-president` (sans README ni .gitignore), puis :
-
-```bash
-git remote add origin git@github.com:jeremie80/plateau-president.git
-git push -u origin main
-```
 
 ## Contenu du `.env` sur le VPS
 

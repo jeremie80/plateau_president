@@ -5,7 +5,7 @@
 
 ## Décision
 
-Convention de la skill `github-actions-cicd` : image `ghcr.io/jeremie80/plateau-president:<sha>`
+Convention de la skill `github-actions-cicd` : image `ghcr.io/jeremie80/plateau_president:<sha>`
 publiée par la CI sur `main`, déployée par `cd.yml` en `workflow_dispatch` uniquement, stack
 `/opt/stacks/president`, Traefik (wildcard porté par l'entrypoint), `president.lbjr.io`.
 

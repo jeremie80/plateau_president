@@ -98,7 +98,7 @@ Voir [docs/adr/0002-deploiement.md](docs/adr/0002-deploiement.md).
 
 1. **CI** (`.github/workflows/ci.yml`), à chaque push et pull request : format, lint, types,
    tests avec couverture, build, e2e. Sur `main`, publie l'image
-   `ghcr.io/jeremie80/plateau-president:<sha>`.
+   `ghcr.io/jeremie80/plateau_president:<sha>`.
 2. **CD** (`.github/workflows/cd.yml`), lancé à la main : Actions → CD → Run workflow (SHA vide =
    dernier commit de `main`, un ancien SHA = retour arrière). Le CD vérifie que la CI de ce SHA
    est verte, envoie `deploy/compose.yml`, puis déploie. `deploy.sh` attend le healthcheck et

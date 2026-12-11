@@ -6,7 +6,7 @@ name: president
 
 services:
   app:
-    image: ghcr.io/jeremie80/plateau-president:${IMAGE_TAG:?IMAGE_TAG manquant}
+    image: ghcr.io/jeremie80/plateau_president:${IMAGE_TAG:?IMAGE_TAG manquant}
     container_name: president
     restart: unless-stopped
     env_file: .env
