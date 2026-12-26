@@ -5,7 +5,7 @@ import type { GameState, GameStatus, RoundResult } from './game';
 import { sortByStrength } from './ordering';
 import type { PlayerId } from './players';
 import { isActive, type CardTransfer, type HistoryEntry, type RoundPhase } from './round';
-import type { Title } from './titles';
+import { titleAt, type Title } from './titles';
 import type { Variants } from './variants';
 
 export const HISTORY_LIMIT = 15;
@@ -15,6 +15,8 @@ export interface SeatView {
   readonly cardCount: number;
   /** Titre obtenu à la manche précédente. */
   readonly title: Title | null;
+  /** Titre gagné dans la manche en cours : connu dès la sortie, sauf pour un joueur pénalisé. */
+  readonly earnedTitle: Title | null;
   readonly isTurn: boolean;
   readonly hasPassed: boolean;
   readonly isOut: boolean;
@@ -51,8 +53,8 @@ export interface PlayerView {
 
 export function projectForPlayer(game: GameState, me: PlayerId): PlayerView {
   const { round } = game;
-  const previousTitles =
-    game.status === 'inRound' ? game.results.at(-1)?.titles : game.results.at(-2)?.titles;
+  const previousTitles = resultOfRound(game, game.roundNumber - 1)?.titles;
+  const earnedTitles = earnedTitlesOf(game);
   return {
     me,
     status: game.status,
@@ -66,6 +68,7 @@ export function projectForPlayer(game: GameState, me: PlayerId): PlayerView {
       id,
       cardCount: handOf(round.hands, id).length,
       title: previousTitles?.[id] ?? null,
+      earnedTitle: earnedTitles[id] ?? null,
       isTurn: round.turn === id,
       hasPassed: round.trick.passed.includes(id),
       isOut: !isActive(round, id),
@@ -81,6 +84,22 @@ export function projectForPlayer(game: GameState, me: PlayerId): PlayerView {
     exchange: exchangeView(game, me),
     results: game.results,
   };
+}
+
+function resultOfRound(game: GameState, roundNumber: number): RoundResult | undefined {
+  return game.results.find((result) => result.roundNumber === roundNumber);
+}
+
+function earnedTitlesOf(game: GameState): Readonly<Record<PlayerId, Title>> {
+  const result = resultOfRound(game, game.roundNumber);
+  if (result) return result.titles;
+  // Une manche abandonnée par l'hôte ne décerne aucun titre.
+  if (game.endedEarly) return {};
+  // Les pénalisés sont classés en dernier : leur titre n'est fixé qu'en fin de manche.
+  const playerCount = game.round.seats.length;
+  return Object.fromEntries(
+    game.round.finished.map((id, position) => [id, titleAt(position, playerCount)]),
+  );
 }
 
 function lastPlayedCards(

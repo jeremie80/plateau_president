@@ -3,7 +3,7 @@ import { applyAction, createGame, endGame, startNextRound, type GameState } from
 import { timeoutActions } from '../src/timeout';
 import { HISTORY_LIMIT, projectForPlayer } from '../src/view';
 import { NO_VARIANTS } from '../src/variants';
-import { seededRng, unwrap } from './helpers';
+import { play, roundWith, seededRng, unwrap } from './helpers';
 
 const rules = { rounds: 3, deckCount: 1, variants: { ...NO_VARIANTS, runs: true } };
 const players = ['ana', 'bob', 'cleo', 'dan'];
@@ -65,6 +65,62 @@ describe('vue d’un joueur', () => {
     expect(view.results).toHaveLength(1);
     expect(view.roundNumber).toBe(2);
     expect(view.totalRounds).toBe(3);
+  });
+
+  describe('rôle gagné dans la manche en cours', () => {
+    it('est inconnu tant que personne n’est sorti', () => {
+      const game = createGame(players, rules, seededRng(3));
+      expect(projectForPlayer(game, 'ana').seats.every((s) => s.earnedTitle === null)).toBe(true);
+    });
+
+    it('est connu dès qu’un joueur sort normalement, selon son rang de sortie', () => {
+      let game = createGame(players, rules, seededRng(3));
+      while (game.round.finished.length < 2 && game.status === 'inRound') game = step(game);
+      const [first, second] = game.round.finished;
+      const seats = projectForPlayer(game, 'ana').seats;
+      expect(seats.find((s) => s.id === first)?.earnedTitle).toBe('president');
+      expect(seats.find((s) => s.id === second)?.earnedTitle).toBe('vicePresident');
+      const stillPlaying = seats.filter((s) => !game.round.finished.includes(s.id));
+      expect(stillPlaying.every((s) => s.earnedTitle === null)).toBe(true);
+    });
+
+    it('reste inconnu pour un pénalisé, sans décaler le rang des sortis normaux', () => {
+      const base = createGame(players, rules, seededRng(3));
+      let round = roundWith(
+        { ana: [3, 4], bob: [7], cleo: [5], dan: [8, 9] },
+        { variants: { forbiddenFinish: true } },
+      );
+      round = play(round, 'ana', 3);
+      round = play(round, 'bob', 7);
+      expect(round.penalized).toEqual(['bob']);
+      expect(round.turn).toBe('cleo');
+      round = play(round, 'cleo', 5);
+      const seats = projectForPlayer({ ...base, round }, 'ana').seats;
+      expect(seats.find((s) => s.id === 'bob')?.earnedTitle).toBeNull();
+      expect(seats.find((s) => s.id === 'cleo')?.earnedTitle).toBe('president');
+    });
+
+    it('reprend les rôles du résultat une fois la manche finie', () => {
+      let game = createGame(players, rules, seededRng(3));
+      while (game.status === 'inRound') game = step(game);
+      const { titles } = game.results.at(-1)!;
+      for (const seat of projectForPlayer(game, 'ana').seats) {
+        expect(seat.earnedTitle).toBe(titles[seat.id]);
+        expect(seat.title).toBeNull();
+      }
+    });
+
+    it('ne donne aucun rôle pour une manche abandonnée, et garde celui de la précédente', () => {
+      let game = createGame(players, rules, seededRng(3));
+      while (game.status === 'inRound') game = step(game);
+      game = startNextRound(game, seededRng(4));
+      while (game.round.finished.length < 1) game = step(game);
+      const previous = game.results[0]!.titles;
+      for (const seat of projectForPlayer(endGame(game), 'ana').seats) {
+        expect(seat.earnedTitle).toBeNull();
+        expect(seat.title).toBe(previous[seat.id]);
+      }
+    });
   });
 
   it('pendant l’échange : seul le donneur voit ce qu’il doit rendre, seuls les concernés voient les cartes échangées', () => {

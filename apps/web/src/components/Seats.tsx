@@ -1,4 +1,4 @@
-import type { SeatView } from '@president/engine';
+import type { SeatView, Title } from '@president/engine';
 import { useEffect, useRef } from 'react';
 import { titleLabel } from '../presentation/format';
 
@@ -8,9 +8,17 @@ interface SeatsProps {
   readonly nameOf: (id: string) => string;
   readonly connected: (id: string) => boolean;
   readonly lastPlayerId: string | null;
+  readonly justFinishedId: string | null;
 }
 
-export function Seats({ seats, meId, nameOf, connected, lastPlayerId }: SeatsProps) {
+export function Seats({
+  seats,
+  meId,
+  nameOf,
+  connected,
+  lastPlayerId,
+  justFinishedId,
+}: SeatsProps) {
   const listRef = useRef<HTMLOListElement>(null);
   const turnId = seats.find((s) => s.isTurn)?.id;
 
@@ -28,6 +36,7 @@ export function Seats({ seats, meId, nameOf, connected, lastPlayerId }: SeatsPro
           seat.isTurn ? 'seat--turn' : '',
           seat.isOut ? 'seat--out' : '',
           seat.id === meId ? 'seat--me' : '',
+          seat.id === justFinishedId ? 'seat--just-finished' : '',
         ]
           .filter(Boolean)
           .join(' ');
@@ -40,9 +49,7 @@ export function Seats({ seats, meId, nameOf, connected, lastPlayerId }: SeatsPro
             <span className="seat__count">
               {seat.cardCount} carte{seat.cardCount > 1 ? 's' : ''}
             </span>
-            {seat.title && (
-              <span className={`title title--${seat.title}`}>{titleLabel(seat.title)}</span>
-            )}
+            <SeatTitle previous={seat.title} earned={seat.earnedTitle} />
             <span className="seat__status">
               {seat.isTurn && <span className="tag tag--turn">joue</span>}
               {seat.hasPassed && <span className="tag">a passé</span>}
@@ -57,4 +64,22 @@ export function Seats({ seats, meId, nameOf, connected, lastPlayerId }: SeatsPro
       })}
     </ol>
   );
+}
+
+function SeatTitle({ previous, earned }: { previous: Title | null; earned: Title | null }) {
+  if (!earned) return previous && <TitleBadge title={previous} />;
+  const label = previous
+    ? `Rôle : ${titleLabel(previous)}, devient ${titleLabel(earned)}`
+    : `Rôle : devient ${titleLabel(earned)}`;
+  return (
+    <span className="seat__titles" role="img" aria-label={label}>
+      {previous && <TitleBadge title={previous} />}
+      {previous && <span aria-hidden="true">→</span>}
+      <TitleBadge title={earned} />
+    </span>
+  );
+}
+
+function TitleBadge({ title }: { title: Title }) {
+  return <span className={`title title--${title}`}>{titleLabel(title)}</span>;
 }

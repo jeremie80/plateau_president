@@ -2,8 +2,9 @@ import type { PlayerView } from '@president/engine';
 import type { TableView } from '@president/protocol';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
-import { card, renderApp, roomView, session, tableView } from './fixtures';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FINISH_ANNOUNCEMENT_MS } from '../src/hooks/useFinishAnnouncements';
+import { card, gameView, renderApp, roomView, session, tableView } from './fixtures';
 
 async function atTable(game: Partial<PlayerView> = {}, overrides: Partial<TableView> = {}) {
   const app = renderApp({ withSession: true });
@@ -320,5 +321,141 @@ describe('arrêt de la partie par l’hôte', () => {
       screen.queryByRole('button', { name: 'Mettre fin à la partie' }),
     ).not.toBeInTheDocument();
     expect(screen.getByText('Partie arrêtée par l’hôte après 1 manche.')).toBeInTheDocument();
+  });
+});
+
+describe('sortie d’un joueur', () => {
+  type Seats = PlayerView['seats'];
+  const withSeat = (id: string, changes: Partial<Seats[number]>): Seats =>
+    gameView().seats.map((s) => (s.id === id ? { ...s, ...changes } : s));
+  const bobPlaying = withSeat('b', { cardCount: 1, isOut: false });
+
+  async function bobFinishes(penalized = false) {
+    const app = await atTable({ seats: bobPlaying });
+    vi.useFakeTimers();
+    await act(async () => {
+      app.socket.receive(
+        'table',
+        tableView({
+          seats: withSeat('b', {
+            cardCount: 0,
+            isOut: true,
+            earnedTitle: penalized ? null : 'president',
+          }),
+          history: [{ type: 'finished', playerId: 'b', penalized }],
+        }),
+      );
+    });
+    return app;
+  }
+
+  afterEach(() => vi.useRealTimers());
+
+  it('annonce à tous le rôle gagné, puis l’annonce disparaît', async () => {
+    await bobFinishes();
+    expect(screen.getByRole('status')).toHaveTextContent('Bob termine : Président !');
+    const seats = screen.getByRole('list', { name: 'Joueurs autour de la table' });
+    expect(within(seats).getByText('Bob').closest('li')).toHaveClass('seat--just-finished');
+    await act(async () => {
+      vi.advanceTimersByTime(FINISH_ANNOUNCEMENT_MS);
+    });
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(within(seats).getByText('Bob').closest('li')).not.toHaveClass('seat--just-finished');
+  });
+
+  it('annonce un joueur pénalisé sans rôle', async () => {
+    await bobFinishes(true);
+    expect(screen.getByRole('status')).toHaveTextContent('Bob termine… pénalisé !');
+  });
+
+  it('enchaîne les annonces de plusieurs sorties', async () => {
+    const app = await atTable({ seats: bobPlaying });
+    vi.useFakeTimers();
+    await act(async () => {
+      app.socket.receive(
+        'table',
+        tableView({
+          status: 'roundOver',
+          seats: withSeat('b', { earnedTitle: 'president' }),
+          history: [
+            { type: 'finished', playerId: 'b', penalized: false },
+            { type: 'finished', playerId: 'd', penalized: true },
+          ],
+        }),
+      );
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('Bob termine : Président !');
+    await act(async () => {
+      vi.advanceTimersByTime(FINISH_ANNOUNCEMENT_MS);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('Dan termine… pénalisé !');
+  });
+
+  it('annonce une sortie même si le rôle n’est pas encore transmis', async () => {
+    const app = await atTable({ seats: bobPlaying });
+    await act(async () => {
+      app.socket.receive(
+        'table',
+        tableView({ history: [{ type: 'finished', playerId: 'b', penalized: false }] }),
+      );
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('Bob n’a plus de cartes !');
+  });
+
+  it('n’annonce pas les sorties déjà passées à l’arrivée sur la table', async () => {
+    await atTable({ history: [{ type: 'finished', playerId: 'c', penalized: false }] });
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  async function receive(app: Awaited<ReturnType<typeof atTable>>, game: Partial<PlayerView>) {
+    await act(async () => {
+      app.socket.receive('table', tableView(game));
+    });
+  }
+  const advance = async (ms: number) => {
+    await act(async () => {
+      vi.advanceTimersByTime(ms);
+    });
+  };
+  const bobFinished = { type: 'finished', playerId: 'b', penalized: false } as const;
+
+  it('garde le rôle annoncé et sa durée même si la manche suivante commence', async () => {
+    const app = await bobFinishes();
+    await advance(FINISH_ANNOUNCEMENT_MS - 500);
+    await receive(app, { roundNumber: 2, history: [] });
+    expect(screen.getByRole('status')).toHaveTextContent('Bob termine : Président !');
+    await advance(500);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('annonce de nouveau un joueur qui ressort à la manche suivante, avec une nouvelle animation', async () => {
+    const app = await bobFinishes();
+    const first = screen.getByRole('status').firstElementChild;
+    await receive(app, { roundNumber: 2, history: [bobFinished] });
+    await advance(FINISH_ANNOUNCEMENT_MS);
+    expect(screen.getByRole('status')).toHaveTextContent('Bob n’a plus de cartes !');
+    expect(screen.getByRole('status').firstElementChild).not.toBe(first);
+  });
+
+  it('annonce une nouvelle sortie après une reconnexion', async () => {
+    const past = { type: 'finished', playerId: 'c', penalized: false } as const;
+    const app = await atTable({ history: [past] });
+    await receive(app, { history: [past, bobFinished] });
+    expect(screen.getByRole('status')).toHaveTextContent('Bob');
+    expect(screen.getByRole('status')).not.toHaveTextContent('Cléo');
+  });
+
+  it('affiche l’ancien et le nouveau rôle sur la place', async () => {
+    await atTable({ seats: withSeat('b', { title: 'neutral', earnedTitle: 'president' }) });
+    const seats = screen.getByRole('list', { name: 'Joueurs autour de la table' });
+    const bob = within(seats).getByText('Bob').closest('li')!;
+    expect(within(bob).getByLabelText('Rôle : Neutre, devient Président')).toBeInTheDocument();
+  });
+
+  it('affiche seulement le nouveau rôle sans rôle précédent', async () => {
+    await atTable({ seats: withSeat('b', { earnedTitle: 'vicePresident' }) });
+    const seats = screen.getByRole('list', { name: 'Joueurs autour de la table' });
+    const bob = within(seats).getByText('Bob').closest('li')!;
+    expect(within(bob).getByLabelText('Rôle : devient Vice-Président')).toBeInTheDocument();
   });
 });

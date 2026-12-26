@@ -3,6 +3,7 @@ import { Countdown } from '../components/Countdown';
 import { EndGameControl } from '../components/EndGameControl';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { ExchangePanel } from '../components/ExchangePanel';
+import { FinishBanner } from '../components/FinishBanner';
 import { GameEndPanel } from '../components/GameEndPanel';
 import { Hand } from '../components/Hand';
 import { HistoryList } from '../components/HistoryList';
@@ -11,6 +12,7 @@ import { Seats } from '../components/Seats';
 import { TrickArea } from '../components/TrickArea';
 import { useAction } from '../hooks/useAction';
 import { useCardSelection } from '../hooks/useCardSelection';
+import { useFinishAnnouncements } from '../hooks/useFinishAnnouncements';
 import { activeVariantLabels } from '../presentation/format';
 import { useGame, useNicknames } from '../state/GameContext';
 
@@ -25,6 +27,7 @@ export function TablePage({ table, room }: { table: TableView; room: RoomView })
   const myTurn = turnSeat?.id === game.me && game.phase === 'playing';
   const connected = (id: string) => room.players.find((p) => p.id === id)?.connected ?? false;
   const lastResult = game.results.at(-1);
+  const announcement = useFinishAnnouncements(game);
 
   return (
     <main className="table-page">
@@ -55,7 +58,10 @@ export function TablePage({ table, room }: { table: TableView; room: RoomView })
         nameOf={nameOf}
         connected={connected}
         lastPlayerId={game.trick.lastPlayerId}
+        justFinishedId={announcement?.playerId ?? null}
       />
+
+      <FinishBanner announcement={announcement} nameOf={nameOf} />
 
       <div className="table-layout">
         <div className="felt">
