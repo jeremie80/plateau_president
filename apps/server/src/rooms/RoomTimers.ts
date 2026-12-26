@@ -3,6 +3,7 @@ type Handle = ReturnType<typeof setTimeout>;
 /** Minuteurs d'un salon : un seul minuteur de jeu à la fois, un minuteur d'exclusion par joueur. */
 export class RoomTimers {
   private gameTimer: Handle | undefined;
+  private revealing = false;
   private cleanupTimer: Handle | undefined;
   private readonly kickTimers = new Map<string, Handle>();
   turnDeadline: number | null = null;
@@ -14,6 +15,16 @@ export class RoomTimers {
     this.gameTimer = setTimeout(onExpire, delayMs);
   }
 
+  /** Échéance fixe : ni les « prêt » ni les (dé)connexions ne la repoussent. */
+  scheduleReveal(delayMs: number, onExpire: () => void): void {
+    this.scheduleTurn(delayMs, onExpire);
+    this.revealing = true;
+  }
+
+  get revealScheduled(): boolean {
+    return this.revealing;
+  }
+
   scheduleNextRound(delayMs: number, onExpire: () => void): void {
     this.clearGame();
     this.nextRoundAt = Date.now() + delayMs;
@@ -23,6 +34,7 @@ export class RoomTimers {
   clearGame(): void {
     clearTimeout(this.gameTimer);
     this.gameTimer = undefined;
+    this.revealing = false;
     this.turnDeadline = null;
     this.nextRoundAt = null;
   }

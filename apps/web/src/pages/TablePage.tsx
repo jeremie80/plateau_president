@@ -83,14 +83,17 @@ export function TablePage({ table, room }: { table: TableView; room: RoomView })
               nextRoundAt={nextRoundAt}
               onNext={() => void run(() => client.nextRound())}
             />
-          ) : game.phase === 'exchange' && game.exchange ? (
+          ) : (game.phase === 'exchange' || game.phase === 'reveal') && game.exchange ? (
             <ExchangePanel
               exchange={game.exchange}
               meId={game.me}
               nameOf={nameOf}
               selectedCount={selection.selectedIds.length}
               pending={pending}
+              revealing={game.phase === 'reveal'}
+              revealDeadline={turnDeadline}
               onGive={() => void run(() => client.giveBack(selection.selectedIds))}
+              onReady={() => void run(() => client.ready())}
             />
           ) : (
             <>
@@ -117,7 +120,12 @@ export function TablePage({ table, room }: { table: TableView; room: RoomView })
 
       <section className="my-area">
         <ErrorMessage message={error} />
-        <Hand cards={game.hand} isSelected={selection.isSelected} onToggle={selection.toggle} />
+        <Hand
+          cards={game.hand}
+          isSelected={selection.isSelected}
+          onToggle={selection.toggle}
+          receivedIds={game.receivedCardIds}
+        />
         {game.phase === 'playing' && game.status === 'inRound' && (
           <div className="actions">
             <button

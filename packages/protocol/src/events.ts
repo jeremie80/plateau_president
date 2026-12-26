@@ -49,6 +49,8 @@ export interface ClientToServerEvents {
   play: (payload: { cardIds: string[] }, ack: AckCallback) => void;
   pass: (ack: AckCallback) => void;
   giveBack: (payload: { cardIds: string[] }, ack: AckCallback) => void;
+  /** Fin de la présentation de l'échange pour ce joueur. */
+  ready: (ack: AckCallback) => void;
   nextRound: (ack: AckCallback) => void;
   backToLobby: (ack: AckCallback) => void;
   endGame: (ack: AckCallback) => void;

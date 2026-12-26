@@ -23,6 +23,8 @@ export const NEXT_ROUND_DELAY_MS = 30_000;
 /** Sans délai réglé, un joueur déconnecté ne doit pas bloquer la table indéfiniment. */
 export const DISCONNECTED_TURN_MS = 15_000;
 const EXCHANGE_DELAY_FACTOR = 2;
+/** Temps laissé pour voir le résultat de l'échange, même sans délai de tour réglé. */
+export const REVEAL_DELAY_MS = 5_000;
 
 export interface RoomServiceDeps {
   readonly ids: IdFactory;
@@ -121,6 +123,10 @@ export class RoomService {
     return this.act(code, playerId, { type: 'giveBack', playerId, cardIds: cardIds.value });
   }
 
+  ready(code: string, playerId: string): ServiceResult {
+    return this.act(code, playerId, { type: 'ready', playerId });
+  }
+
   nextRound(code: string, playerId: string): ServiceResult {
     return this.withMember(code, playerId, (room) => room.nextRound(playerId, this.deps.rng));
   }
@@ -188,8 +194,14 @@ export class RoomService {
 
   private reschedule(room: Room): void {
     const timers = this.timersOf(room);
-    timers.clearGame();
     const game = room.game;
+    const revealing = game?.status === 'inRound' && game.round.phase === 'reveal';
+    if (revealing && timers.revealScheduled) return;
+    timers.clearGame();
+    if (revealing) {
+      timers.scheduleReveal(REVEAL_DELAY_MS, () => this.expireTurn(room));
+      return;
+    }
     if (game?.status === 'roundOver') {
       timers.scheduleNextRound(NEXT_ROUND_DELAY_MS, () => {
         room.nextRound(null, this.deps.rng);
@@ -200,10 +212,12 @@ export class RoomService {
     if (game?.status !== 'inRound') return;
     const delay = this.turnDelay(room);
     if (delay === null) return;
-    timers.scheduleTurn(delay, () => {
-      room.applyTimeout();
-      this.changed(room);
-    });
+    timers.scheduleTurn(delay, () => this.expireTurn(room));
+  }
+
+  private expireTurn(room: Room): void {
+    room.applyTimeout();
+    this.changed(room);
   }
 
   private turnDelay(room: Room): number | null {

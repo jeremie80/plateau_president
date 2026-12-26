@@ -84,6 +84,7 @@ export function gameView(overrides: Partial<PlayerView> = {}): PlayerView {
     history: [],
     exchange: null,
     results: [],
+    receivedCardIds: [],
     ...overrides,
   };
 }

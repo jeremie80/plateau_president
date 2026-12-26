@@ -4,7 +4,14 @@ import type { Combination } from './combination';
 import type { GameState, GameStatus, RoundResult } from './game';
 import { sortByStrength } from './ordering';
 import type { PlayerId } from './players';
-import { isActive, type CardTransfer, type HistoryEntry, type RoundPhase } from './round';
+import { exchangeParticipants } from './exchange';
+import {
+  isActive,
+  type CardTransfer,
+  type HistoryEntry,
+  type RoundPhase,
+  type RoundState,
+} from './round';
 import { titleAt, type Title } from './titles';
 import type { Variants } from './variants';
 
@@ -27,6 +34,8 @@ export interface ExchangeView {
   readonly mustGive: number | null;
   readonly waitingFor: readonly PlayerId[];
   readonly myTransfers: readonly CardTransfer[];
+  /** Ce joueur doit confirmer avoir vu le résultat de l'échange. */
+  readonly mustConfirm: boolean;
 }
 
 export interface PlayerView {
@@ -49,6 +58,8 @@ export interface PlayerView {
   readonly history: readonly HistoryEntry[];
   readonly exchange: ExchangeView | null;
   readonly results: readonly RoundResult[];
+  /** Cartes reçues lors de l'échange, encore en main, tant que ce joueur n'a rien joué. */
+  readonly receivedCardIds: readonly string[];
 }
 
 export function projectForPlayer(game: GameState, me: PlayerId): PlayerView {
@@ -69,7 +80,8 @@ export function projectForPlayer(game: GameState, me: PlayerId): PlayerView {
       cardCount: handOf(round.hands, id).length,
       title: previousTitles?.[id] ?? null,
       earnedTitle: earnedTitles[id] ?? null,
-      isTurn: round.turn === id,
+      // Avant le premier pli, l'ouvreur est connu mais personne ne joue encore.
+      isTurn: round.phase === 'playing' && round.turn === id,
       hasPassed: round.trick.passed.includes(id),
       isOut: !isActive(round, id),
     })),
@@ -83,6 +95,7 @@ export function projectForPlayer(game: GameState, me: PlayerId): PlayerView {
     history: round.history.slice(-HISTORY_LIMIT),
     exchange: exchangeView(game, me),
     results: game.results,
+    receivedCardIds: receivedCardIds(round, me),
   };
 }
 
@@ -111,6 +124,17 @@ function lastPlayedCards(
   return lastPlay?.type === 'play' ? lastPlay.cards : [];
 }
 
+function receivedCardIds(round: RoundState, me: PlayerId): string[] {
+  if (!round.exchange) return [];
+  const hasPlayed = round.history.some((e) => e.type === 'play' && e.playerId === me);
+  if (hasPlayed) return [];
+  const inHand = new Set(handOf(round.hands, me).map((c) => c.id));
+  return round.exchange.transfers
+    .filter((t) => t.toId === me)
+    .flatMap((t) => t.cards.map((c) => c.id))
+    .filter((id) => inHand.has(id));
+}
+
 function exchangeView(game: GameState, me: PlayerId): ExchangeView | null {
   const { exchange } = game.round;
   if (!exchange) return null;
@@ -118,5 +142,9 @@ function exchangeView(game: GameState, me: PlayerId): ExchangeView | null {
     mustGive: exchange.pending.find((p) => p.giverId === me)?.count ?? null,
     waitingFor: exchange.pending.map((p) => p.giverId),
     myTransfers: exchange.transfers.filter((t) => t.fromId === me || t.toId === me),
+    mustConfirm:
+      game.round.phase === 'reveal' &&
+      exchangeParticipants(exchange).includes(me) &&
+      !exchange.ready.includes(me),
   };
 }

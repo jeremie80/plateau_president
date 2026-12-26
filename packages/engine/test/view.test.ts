@@ -144,6 +144,79 @@ describe('vue d’un joueur', () => {
     expect(projectForPlayer(game, tdc).exchange?.waitingFor).toEqual([president, vice]);
   });
 
+  describe('après l’échange', () => {
+    function inReveal(seated: string[] = players): GameState {
+      let game = createGame(seated, rules, seededRng(3));
+      while (game.status === 'inRound') game = step(game);
+      game = startNextRound(game, seededRng(4));
+      while (game.round.phase === 'exchange') game = step(game);
+      return game;
+    }
+    const rankingOf = (game: GameState) => game.results[0]!.ranking as string[];
+
+    it('demande « prêt » aux seuls joueurs de l’échange qui ne l’ont pas encore dit', () => {
+      let game = inReveal([...players, 'eve']);
+      const [president, , neutral] = rankingOf(game);
+      expect(game.round.phase).toBe('reveal');
+      expect(projectForPlayer(game, president!).exchange?.mustConfirm).toBe(true);
+      game = unwrap(applyAction(game, { type: 'ready', playerId: president! }));
+      expect(projectForPlayer(game, president!).exchange?.mustConfirm).toBe(false);
+      expect(projectForPlayer(game, neutral!).exchange?.mustConfirm).toBe(false);
+    });
+
+    it('ne demande pas « prêt » pendant que les cartes sont encore à rendre', () => {
+      let game = createGame(players, rules, seededRng(3));
+      while (game.status === 'inRound') game = step(game);
+      game = startNextRound(game, seededRng(4));
+      const tdc = game.results[0]!.ranking[3]!;
+      expect(projectForPlayer(game, tdc).exchange?.mustConfirm).toBe(false);
+    });
+
+    it('signale les cartes reçues encore en main, jusqu’au premier coup du joueur', () => {
+      let game = inReveal();
+      const tdc = rankingOf(game)[3]!;
+      const received = game.round.exchange!.transfers.find((t) => t.toId === tdc)!.cards;
+      expect([...projectForPlayer(game, tdc).receivedCardIds].sort()).toEqual(
+        received.map((c) => c.id).sort(),
+      );
+      while (game.round.phase === 'reveal') game = step(game);
+      expect(projectForPlayer(game, tdc).receivedCardIds).toHaveLength(2);
+      game = step(game);
+      expect(game.round.history[0]).toMatchObject({ type: 'play', playerId: tdc });
+      expect(projectForPlayer(game, tdc).receivedCardIds).toEqual([]);
+    });
+
+    it('ne montre personne en train de jouer avant le premier pli', () => {
+      const game = inReveal();
+      expect(projectForPlayer(game, 'ana').seats.some((s) => s.isTurn)).toBe(false);
+    });
+
+    it('n’a plus rien à confirmer ni à repérer si l’hôte arrête la partie', () => {
+      const game = endGame(inReveal());
+      const tdc = game.results[0]!.ranking[3]!;
+      expect(projectForPlayer(game, tdc).exchange).toBeNull();
+      expect(projectForPlayer(game, tdc).receivedCardIds).toEqual([]);
+    });
+
+    it('ne signale aucune carte reçue à un Neutre, ni sans échange', () => {
+      const game = inReveal([...players, 'eve']);
+      expect(projectForPlayer(game, rankingOf(game)[2]!).receivedCardIds).toEqual([]);
+      const first = createGame(players, rules, seededRng(3));
+      expect(projectForPlayer(first, 'ana').receivedCardIds).toEqual([]);
+    });
+
+    it('ne signale plus une carte reçue puis rendue', () => {
+      let game = createGame(players, rules, seededRng(3));
+      while (game.status === 'inRound') game = step(game);
+      game = startNextRound(game, seededRng(4));
+      const president = game.results[0]!.ranking[0]!;
+      const received = game.round.exchange!.transfers.find((t) => t.toId === president)!.cards;
+      const cardIds = received.map((c) => c.id);
+      game = unwrap(applyAction(game, { type: 'giveBack', playerId: president, cardIds }));
+      expect(projectForPlayer(game, president).receivedCardIds).toEqual([]);
+    });
+  });
+
   it('indique une partie arrêtée par l’hôte', () => {
     const game = createGame(players, rules, seededRng(3));
     expect(projectForPlayer(game, 'ana').endedEarly).toBe(false);

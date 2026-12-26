@@ -116,7 +116,7 @@ describe('table de jeu', () => {
         'table',
         tableView({
           phase: 'exchange',
-          exchange: { mustGive: 1, waitingFor: ['me'], myTransfers: [] },
+          exchange: { mustGive: 1, waitingFor: ['me'], myTransfers: [], mustConfirm: false },
         }),
       );
     });
@@ -197,6 +197,7 @@ describe('échange de cartes', () => {
         mustGive: 2,
         waitingFor: ['me', 'b'],
         myTransfers: [{ fromId: 'd', toId: 'me', cards: [card('t1', 7), card('t2', 14)] }],
+        mustConfirm: false,
       },
     });
     expect(screen.getByText(/Dan t’a donné/)).toBeInTheDocument();
@@ -217,10 +218,55 @@ describe('échange de cartes', () => {
         mustGive: null,
         waitingFor: ['b'],
         myTransfers: [{ fromId: 'me', toId: 'b', cards: [card('t1', 7)] }],
+        mustConfirm: false,
       },
     });
     expect(screen.getByText(/Tu as donné/)).toBeInTheDocument();
     expect(screen.getByText(/En attente de Bob/)).toBeInTheDocument();
+  });
+});
+
+describe('présentation de l’échange', () => {
+  const received = {
+    fromId: 'b',
+    toId: 'me',
+    cards: [card('r1', 3, 'hearts'), card('r2', 4, 'hearts')],
+  };
+  const reveal = (mustConfirm: boolean, myTransfers = [received]): Partial<PlayerView> => ({
+    phase: 'reveal',
+    exchange: { mustGive: null, waitingFor: [], myTransfers, mustConfirm },
+  });
+
+  it('montre les cartes reçues, le temps restant et laisse dire « Prêt »', async () => {
+    const { socket } = await atTable(reveal(true), { turnDeadline: Date.now() + 5_000 });
+    const panel = screen.getByRole('region', { name: 'Échange de cartes' });
+    expect(within(panel).getByText(/Bob t’a donné/)).toBeInTheDocument();
+    expect(within(panel).getByLabelText('Cartes reçues')).toBeInTheDocument();
+    expect(within(panel).getByRole('timer')).toHaveTextContent('La manche commence dans 5 s');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Prêt' }));
+    expect(socket.emitted.at(-1)).toEqual({ event: 'ready', args: [] });
+  });
+
+  it('fait patienter un joueur déjà prêt ou non concerné, en l’annonçant', async () => {
+    await atTable(reveal(false, []), { turnDeadline: Date.now() + 5_000 });
+    const panel = screen.getByRole('region', { name: 'Échange de cartes' });
+    expect(within(panel).queryByRole('button', { name: 'Prêt' })).not.toBeInTheDocument();
+    expect(within(panel).getByRole('status')).toHaveTextContent(
+      'Échange terminé : la manche va commencer.',
+    );
+    expect(within(panel).queryByText(/Tu es Neutre/)).not.toBeInTheDocument();
+  });
+
+  it('reste sur la présentation même sans échéance transmise', async () => {
+    await atTable(reveal(false, []));
+    expect(screen.getByText('Échange terminé : la manche va commencer.')).toBeInTheDocument();
+    expect(screen.queryByText(/Tu es Neutre/)).not.toBeInTheDocument();
+  });
+
+  it('repère dans la main les cartes reçues', async () => {
+    await atTable({ receivedCardIds: ['h9a'] });
+    expect(screen.getByRole('button', { name: '9 de cœur (reçue)' })).toHaveClass('card--received');
+    expect(screen.getByRole('button', { name: '9 de trèfle' })).not.toHaveClass('card--received');
   });
 });
 

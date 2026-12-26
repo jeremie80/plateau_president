@@ -1,4 +1,5 @@
 import type { ExchangeView } from '@president/engine';
+import { Countdown } from './Countdown';
 import { CardRow } from './PlayingCard';
 
 interface ExchangePanelProps {
@@ -7,18 +8,15 @@ interface ExchangePanelProps {
   readonly nameOf: (id: string) => string;
   readonly selectedCount: number;
   readonly pending: boolean;
+  /** Échange terminé : chacun regarde ce qu'il a donné et reçu avant le premier pli. */
+  readonly revealing: boolean;
+  readonly revealDeadline: number | null;
   readonly onGive: () => void;
+  readonly onReady: () => void;
 }
 
-export function ExchangePanel({
-  exchange,
-  meId,
-  nameOf,
-  selectedCount,
-  pending,
-  onGive,
-}: ExchangePanelProps) {
-  const waitingFor = exchange.waitingFor.filter((id) => id !== meId);
+export function ExchangePanel(props: ExchangePanelProps) {
+  const { exchange, meId, nameOf, revealing, revealDeadline } = props;
   return (
     <section className="panel exchange" aria-labelledby="exchange-title">
       <h2 id="exchange-title">Échange de cartes</h2>
@@ -32,6 +30,25 @@ export function ExchangePanel({
           </p>
         );
       })}
+      {revealing ? <RevealStep {...props} /> : <ReturnStep {...props} />}
+      {revealing && revealDeadline !== null && (
+        <Countdown deadline={revealDeadline} label="La manche commence dans" />
+      )}
+    </section>
+  );
+}
+
+function ReturnStep({
+  exchange,
+  meId,
+  nameOf,
+  selectedCount,
+  pending,
+  onGive,
+}: ExchangePanelProps) {
+  const waitingFor = exchange.waitingFor.filter((id) => id !== meId);
+  return (
+    <>
       {exchange.mustGive !== null ? (
         <>
           <p>
@@ -56,6 +73,22 @@ export function ExchangePanel({
       {exchange.myTransfers.length === 0 && exchange.mustGive === null && (
         <p className="hint">Tu es Neutre : tu n’échanges rien.</p>
       )}
-    </section>
+    </>
+  );
+}
+
+function RevealStep({ exchange, pending, onReady }: ExchangePanelProps) {
+  if (!exchange.mustConfirm) {
+    // Annoncé : le bouton « Prêt » disparaît après le clic, il faut dire ce qui se passe.
+    return (
+      <p className="hint" role="status">
+        Échange terminé : la manche va commencer.
+      </p>
+    );
+  }
+  return (
+    <button type="button" className="button button--primary" disabled={pending} onClick={onReady}>
+      Prêt
+    </button>
   );
 }

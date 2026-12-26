@@ -124,6 +124,12 @@ export function attachGateway(io: GameIo, service: RoomService): void {
         member(({ code, playerId }) => service.giveBack(code, playerId, payload?.cardIds)),
       ),
     );
+    socket.on('ready', (ack) =>
+      handle(
+        ack,
+        member(({ code, playerId }) => service.ready(code, playerId)),
+      ),
+    );
     socket.on('nextRound', (ack) =>
       handle(
         ack,

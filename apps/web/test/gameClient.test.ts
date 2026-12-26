@@ -119,6 +119,7 @@ describe('client de jeu', () => {
     await client.play(['c1']);
     await client.pass();
     await client.giveBack(['c2', 'c3']);
+    await client.ready();
     await client.nextRound();
     await client.backToLobby();
     await client.endGame();
@@ -128,6 +129,7 @@ describe('client de jeu', () => {
       'play',
       'pass',
       'giveBack',
+      'ready',
       'nextRound',
       'backToLobby',
       'endGame',

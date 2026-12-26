@@ -5,6 +5,7 @@ import {
   DISCONNECTED_TURN_MS,
   LOBBY_GRACE_MS,
   NEXT_ROUND_DELAY_MS,
+  REVEAL_DELAY_MS,
   ROOM_TTL_MS,
   RoomService,
 } from '../src/rooms/RoomService';
@@ -316,6 +317,78 @@ describe('jeu et délais', () => {
     while (isPlaying(room)) vi.advanceTimersToNextTimer();
     vi.advanceTimersByTime(NEXT_ROUND_DELAY_MS);
     expect(service.tableView(host.code, host.playerId)!.turnDeadline).toBe(Date.now() + 30_000);
+  });
+
+  describe('présentation de l’échange', () => {
+    function inExchange(turnSeconds: number | null = 15) {
+      const ctx = setup(4);
+      const { service, host } = ctx;
+      unwrap(
+        service.updateSettings(host.code, host.playerId, {
+          ...defaultSettings(),
+          rounds: 2,
+          turnSeconds,
+        }),
+      );
+      unwrap(service.startGame(host.code, host.playerId));
+      const room = service.room(host.code)!;
+      // Sans délai de tour, aucun minuteur ne joue la manche : on applique les coups à la main.
+      while (isPlaying(room)) room.applyTimeout();
+      unwrap(service.nextRound(host.code, host.playerId));
+      return { ...ctx, room };
+    }
+
+    function giveBackAll(service: RoomService, room: Room) {
+      for (const { giverId, count } of room.game!.round.exchange!.pending) {
+        const cardIds = room.game!.round.hands[giverId]!.slice(0, count).map((c) => c.id);
+        unwrap(service.giveBack(room.code, giverId, cardIds));
+      }
+    }
+
+    it('laisse 5 s pour voir l’échange, puis donne 15 s à l’ouvreur', () => {
+      const { service, host, room } = inExchange();
+      giveBackAll(service, room);
+      expect(room.game!.round.phase).toBe('reveal');
+      expect(service.tableView(host.code, host.playerId)!.turnDeadline).toBe(
+        Date.now() + REVEAL_DELAY_MS,
+      );
+      vi.advanceTimersByTime(REVEAL_DELAY_MS);
+      expect(room.game!.round.phase).toBe('playing');
+      expect(service.tableView(host.code, host.playerId)!.turnDeadline).toBe(Date.now() + 15_000);
+    });
+
+    it('laisse aussi 5 s sans délai de tour réglé', () => {
+      const { service, host, room } = inExchange(null);
+      giveBackAll(service, room);
+      expect(service.tableView(host.code, host.playerId)!.turnDeadline).toBe(
+        Date.now() + REVEAL_DELAY_MS,
+      );
+      vi.advanceTimersByTime(REVEAL_DELAY_MS);
+      expect(room.game!.round.phase).toBe('playing');
+    });
+
+    it('ne relance pas les 5 s quand un joueur dit « prêt » ou se reconnecte', () => {
+      const { service, host, room, others } = inExchange();
+      giveBackAll(service, room);
+      const deadline = Date.now() + REVEAL_DELAY_MS;
+      vi.advanceTimersByTime(3_000);
+      unwrap(service.ready(room.code, host.playerId));
+      service.disconnect(room.code, others[0]!.playerId);
+      expect(service.tableView(host.code, host.playerId)!.turnDeadline).toBe(deadline);
+      vi.advanceTimersByTime(2_000);
+      expect(room.game!.round.phase).toBe('playing');
+    });
+
+    it('lance le jeu dès que tous les joueurs de l’échange sont prêts', () => {
+      const { service, room, all } = inExchange();
+      giveBackAll(service, room);
+      for (const session of all) unwrap(service.ready(room.code, session.playerId));
+      expect(room.game!.round.phase).toBe('playing');
+      expect(service.ready(room.code, all[0]!.playerId)).toMatchObject({
+        ok: false,
+        error: { code: 'WRONG_PHASE' },
+      });
+    });
   });
 
   it('revient au salon en fin de partie', () => {

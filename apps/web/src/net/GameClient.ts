@@ -87,6 +87,7 @@ export class GameClient {
   play = (cardIds: string[]) => this.request('play', { cardIds });
   pass = () => this.request('pass');
   giveBack = (cardIds: string[]) => this.request('giveBack', { cardIds });
+  ready = () => this.request('ready');
   nextRound = () => this.request('nextRound');
   backToLobby = () => this.request('backToLobby');
   endGame = () => this.request('endGame');

@@ -237,6 +237,7 @@ describe('passerelle temps réel', () => {
     expect(await call((ack) => host.emit('giveBack', { cardIds: ['x'] }, ack))).toMatchObject({
       ok: false,
     });
+    expect(await call((ack) => host.emit('ready', ack))).toMatchObject({ ok: false });
     expect(await call((ack) => host.emit('play', { cardIds: ['x'] }, ack))).toMatchObject({
       ok: false,
     });

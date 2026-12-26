@@ -302,6 +302,29 @@ button.card:disabled {
     0 8px 14px rgb(0 0 0 / 40%);
 }
 
+/* Carte reçue à l'échange : pastille « reçue » jusqu'au premier coup du joueur. */
+.card--received {
+  outline: 2px dashed var(--gold);
+  outline-offset: 2px;
+}
+
+.card--received::after {
+  content: 'reçue';
+  /* À l'intérieur de la carte : la main défile et rognerait une pastille qui dépasse. */
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 0.3rem;
+  border-radius: 4px;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 0.6rem;
+  font-weight: 800;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
 .card--small {
   --card-w: 30px;
   --card-h: 42px;

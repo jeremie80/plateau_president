@@ -2,7 +2,7 @@ import { handOf } from './hands';
 import { isQueenOfHearts } from './cards';
 import { dealCards, shuffle } from './deal';
 import { ruleError, type RuleError } from './errors';
-import { createExchangeRound, giveBackCards } from './exchange';
+import { confirmExchange, createExchangeRound, giveBackCards } from './exchange';
 import { assertPlayerCount, type PlayerId } from './players';
 import { randomIndex, type Rng } from './random';
 import { err, ok, type Result } from './result';
@@ -38,7 +38,8 @@ export interface GameState {
 export type GameAction =
   | { readonly type: 'play'; readonly playerId: PlayerId; readonly cardIds: readonly string[] }
   | { readonly type: 'pass'; readonly playerId: PlayerId; readonly automatic?: true }
-  | { readonly type: 'giveBack'; readonly playerId: PlayerId; readonly cardIds: readonly string[] };
+  | { readonly type: 'giveBack'; readonly playerId: PlayerId; readonly cardIds: readonly string[] }
+  | { readonly type: 'ready'; readonly playerId: PlayerId };
 
 export function createGame(playerIds: readonly PlayerId[], rules: GameRules, rng: Rng): GameState {
   assertPlayerCount(playerIds.length);
@@ -107,6 +108,8 @@ function applyToRound(round: RoundState, action: GameAction): Result<RoundState,
         : passTurn(round, action.playerId);
     case 'giveBack':
       return giveBackCards(round, action.playerId, action.cardIds);
+    case 'ready':
+      return confirmExchange(round, action.playerId);
   }
 }
 

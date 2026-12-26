@@ -7,7 +7,8 @@ import type { PlayerId } from './players';
 import { err, ok, type Result } from './result';
 import type { Variants } from './variants';
 
-export type RoundPhase = 'exchange' | 'playing' | 'over';
+/** `reveal` : échange terminé, chacun voit ce qu'il a donné et reçu avant le premier pli. */
+export type RoundPhase = 'exchange' | 'reveal' | 'playing' | 'over';
 
 export interface TrickState {
   readonly current: Combination | null;
@@ -62,6 +63,8 @@ export interface CardTransfer {
 export interface ExchangeState {
   readonly pending: readonly PendingReturn[];
   readonly transfers: readonly CardTransfer[];
+  /** Joueurs de l'échange ayant confirmé avoir vu le résultat. */
+  readonly ready: readonly PlayerId[];
 }
 
 export interface NewRound {

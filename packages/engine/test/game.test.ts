@@ -83,6 +83,9 @@ describe('déroulement de la partie', () => {
     expect(game.status).toBe('inRound');
     expect(game.round.phase).toBe('exchange');
     for (const action of timeoutActions(game)) game = unwrap(applyAction(game, action));
+    expect(game.round.phase).toBe('reveal');
+    expect(timeoutActions(game).map((a) => a.type)).toEqual(['ready', 'ready', 'ready', 'ready']);
+    for (const action of timeoutActions(game)) game = unwrap(applyAction(game, action));
     expect(game.round.phase).toBe('playing');
     expect(game.round.turn).toBe(ranking[3]);
   });
@@ -90,7 +93,9 @@ describe('déroulement de la partie', () => {
   it('se termine après la dernière manche', () => {
     let game = playRoundToEnd(createGame(players, rules, seededRng(5)));
     game = startNextRound(game, seededRng(6));
-    for (const action of timeoutActions(game)) game = unwrap(applyAction(game, action));
+    for (let i = 0; i < 2; i += 1) {
+      for (const action of timeoutActions(game)) game = unwrap(applyAction(game, action));
+    }
     game = playRoundToEnd(game);
     expect(game.status).toBe('gameOver');
     expect(game.results).toHaveLength(2);

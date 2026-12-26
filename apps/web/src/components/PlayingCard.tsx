@@ -17,6 +17,8 @@ interface PlayingCardProps {
   readonly onToggle?: (id: string) => void;
   readonly disabled?: boolean;
   readonly small?: boolean;
+  /** Carte reçue lors de l'échange. */
+  readonly received?: boolean;
 }
 
 export function PlayingCard({
@@ -25,12 +27,14 @@ export function PlayingCard({
   onToggle,
   disabled = false,
   small = false,
+  received = false,
 }: PlayingCardProps) {
   const className = [
     'card',
     isRedSuit(card.suit) ? 'card--red' : 'card--black',
     small ? 'card--small' : '',
     selected ? 'card--selected' : '',
+    received ? 'card--received' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -53,7 +57,7 @@ export function PlayingCard({
     <button
       type="button"
       className={className}
-      aria-label={cardName(card)}
+      aria-label={received ? `${cardName(card)} (reçue)` : cardName(card)}
       aria-pressed={selected}
       disabled={disabled}
       onClick={() => onToggle(card.id)}

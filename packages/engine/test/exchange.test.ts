@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Rank } from '../src/cards';
-import { createExchangeRound, giveBackCards } from '../src/exchange';
+import { confirmExchange, createExchangeRound, giveBackCards } from '../src/exchange';
 import { NO_VARIANTS } from '../src/variants';
 import { cards, unwrap } from './helpers';
 
@@ -22,6 +22,18 @@ function setup() {
     previousRanking: ['p', 'vp', 'n', 'vtdc', 'tdc'],
     variants: NO_VARIANTS,
   });
+}
+
+function allReturned() {
+  let round = setup();
+  round = unwrap(giveBackCards(round, 'vp', [round.hands.vp![0]!.id]));
+  return unwrap(
+    giveBackCards(
+      round,
+      'p',
+      round.hands.p!.slice(0, 2).map((c) => c.id),
+    ),
+  );
 }
 
 describe('échange de cartes', () => {
@@ -82,31 +94,41 @@ describe('échange de cartes', () => {
     });
   });
 
-  it('lance la manche, Trou du cul en premier, une fois tous les échanges faits', () => {
-    let round = setup();
-    round = unwrap(giveBackCards(round, 'vp', [round.hands.vp![0]!.id]));
-    round = unwrap(
-      giveBackCards(
-        round,
-        'p',
-        round.hands.p!.slice(0, 2).map((c) => c.id),
-      ),
-    );
-    expect(round.phase).toBe('playing');
+  it('montre le résultat de l’échange avant de lancer la manche', () => {
+    const round = allReturned();
+    expect(round.phase).toBe('reveal');
     expect(round.exchange?.pending).toEqual([]);
+    expect(round.exchange?.ready).toEqual([]);
+  });
+
+  it('lance la manche, Trou du cul en premier, quand tous les joueurs de l’échange sont prêts', () => {
+    let round = allReturned();
+    for (const id of ['p', 'vp', 'vtdc']) round = unwrap(confirmExchange(round, id));
+    expect(round.phase).toBe('reveal');
+    expect(round.exchange?.ready).toEqual(['p', 'vp', 'vtdc']);
+    round = unwrap(confirmExchange(round, 'tdc'));
+    expect(round.phase).toBe('playing');
     expect(round.turn).toBe('tdc');
   });
 
+  it('ignore un second « prêt » du même joueur', () => {
+    const once = unwrap(confirmExchange(allReturned(), 'p'));
+    expect(unwrap(confirmExchange(once, 'p')).exchange?.ready).toEqual(['p']);
+  });
+
+  it('refuse « prêt » hors de la présentation de l’échange, ou d’un joueur non concerné', () => {
+    expect(confirmExchange(setup(), 'p')).toMatchObject({
+      ok: false,
+      error: { code: 'WRONG_PHASE' },
+    });
+    expect(confirmExchange(allReturned(), 'n')).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_EXCHANGING' },
+    });
+  });
+
   it('refuse un rendu une fois l’échange terminé', () => {
-    let round = setup();
-    round = unwrap(giveBackCards(round, 'vp', [round.hands.vp![0]!.id]));
-    round = unwrap(
-      giveBackCards(
-        round,
-        'p',
-        round.hands.p!.slice(0, 2).map((c) => c.id),
-      ),
-    );
+    const round = allReturned();
     expect(
       giveBackCards(
         round,
