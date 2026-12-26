@@ -13,6 +13,7 @@ import { TrickArea } from '../components/TrickArea';
 import { useAction } from '../hooks/useAction';
 import { useCardSelection } from '../hooks/useCardSelection';
 import { useFinishAnnouncements } from '../hooks/useFinishAnnouncements';
+import { useTrickClosing } from '../hooks/useTrickClosing';
 import { activeVariantLabels } from '../presentation/format';
 import { useGame, useNicknames } from '../state/GameContext';
 
@@ -28,6 +29,7 @@ export function TablePage({ table, room }: { table: TableView; room: RoomView })
   const connected = (id: string) => room.players.find((p) => p.id === id)?.connected ?? false;
   const lastResult = game.results.at(-1);
   const announcement = useFinishAnnouncements(game);
+  const trickClosing = useTrickClosing(game.history);
 
   return (
     <main className="table-page">
@@ -96,7 +98,12 @@ export function TablePage({ table, room }: { table: TableView; room: RoomView })
                 {myTurn ? 'À toi de jouer !' : turnSeat ? `Au tour de ${nameOf(turnSeat.id)}` : ''}
                 {turnDeadline !== null && <Countdown deadline={turnDeadline} />}
               </p>
-              <TrickArea trick={game.trick} nameOf={nameOf} myTurn={myTurn} />
+              <TrickArea
+                trick={game.trick}
+                nameOf={nameOf}
+                myTurn={myTurn}
+                closing={trickClosing}
+              />
             </>
           )}
           {game.phase === 'exchange' &&

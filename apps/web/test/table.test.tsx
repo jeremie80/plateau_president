@@ -4,6 +4,7 @@ import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FINISH_ANNOUNCEMENT_MS } from '../src/hooks/useFinishAnnouncements';
+import { TRICK_CLOSING_MS } from '../src/hooks/useTrickClosing';
 import { card, gameView, renderApp, roomView, session, tableView } from './fixtures';
 
 async function atTable(game: Partial<PlayerView> = {}, overrides: Partial<TableView> = {}) {
@@ -457,5 +458,106 @@ describe('sortie d’un joueur', () => {
     const seats = screen.getByRole('list', { name: 'Joueurs autour de la table' });
     const bob = within(seats).getByText('Bob').closest('li')!;
     expect(within(bob).getByLabelText('Rôle : devient Vice-Président')).toBeInTheDocument();
+  });
+});
+
+describe('fermeture d’un pli', () => {
+  const nine = card('d9', 9, 'diamonds');
+  const seven = card('s7', 7, 'spades');
+  const nineByDan = {
+    type: 'play',
+    playerId: 'd',
+    cards: [nine],
+    combination: { kind: 'set', rank: 9, size: 1 },
+  } as const;
+  const trickOfDan: Partial<PlayerView> = {
+    history: [nineByDan],
+    trick: {
+      current: nineByDan.combination,
+      cards: [nine],
+      lastPlayerId: 'd',
+      orNothingRank: null,
+    },
+  };
+  const closedByPasses: Partial<PlayerView> = {
+    history: [nineByDan, { type: 'pass', playerId: 'me' }, { type: 'trickEnd', leaderId: 'd' }],
+  };
+  const trickArea = () => screen.getByRole('region', { name: 'Pli en cours' });
+
+  async function receive(app: Awaited<ReturnType<typeof atTable>>, game: Partial<PlayerView>) {
+    await act(async () => {
+      app.socket.receive('table', tableView(game));
+    });
+  }
+
+  afterEach(() => vi.useRealTimers());
+
+  it('balaie les cartes du pli fermé en nommant son gagnant, puis ouvre un nouveau pli', async () => {
+    const app = await atTable(trickOfDan);
+    vi.useFakeTimers();
+    await receive(app, closedByPasses);
+    expect(within(trickArea()).getByText('Pli remporté par Dan')).toBeInTheDocument();
+    expect(trickArea().querySelector('.trick__cards--closing .card')).not.toBeNull();
+    await act(async () => {
+      vi.advanceTimersByTime(TRICK_CLOSING_MS);
+    });
+    expect(within(trickArea()).queryByText('Pli remporté par Dan')).not.toBeInTheDocument();
+    expect(within(trickArea()).getByText(/Nouveau pli/)).toBeInTheDocument();
+  });
+
+  it('montre le coup qui coupe le pli, même s’il n’a jamais été posé sur le tapis', async () => {
+    const app = await atTable(trickOfDan);
+    const sevenByBob = {
+      type: 'play',
+      playerId: 'b',
+      cards: [seven],
+      combination: { kind: 'set', rank: 7, size: 1 },
+    } as const;
+    await receive(app, {
+      history: [nineByDan, sevenByBob, { type: 'trickEnd', leaderId: 'b' }],
+    });
+    expect(within(trickArea()).getByText('Pli remporté par Bob')).toBeInTheDocument();
+    const shown = trickArea().querySelectorAll('.trick__cards--closing .card');
+    expect(shown).toHaveLength(1);
+    expect(shown[0]).toHaveAccessibleName('7 de pique');
+  });
+
+  it('s’interrompt dès que le pli suivant est ouvert', async () => {
+    const app = await atTable(trickOfDan);
+    await receive(app, closedByPasses);
+    const tenByDan = {
+      type: 'play',
+      playerId: 'd',
+      cards: [card('h10', 10, 'hearts')],
+      combination: { kind: 'set', rank: 10, size: 1 },
+    } as const;
+    await receive(app, {
+      history: [...closedByPasses.history!, tenByDan],
+      trick: {
+        current: tenByDan.combination,
+        cards: tenByDan.cards,
+        lastPlayerId: 'd',
+        orNothingRank: null,
+      },
+    });
+    expect(within(trickArea()).queryByText(/Pli remporté/)).not.toBeInTheDocument();
+    expect(within(trickArea()).getByText('Dan a posé un 10')).toBeInTheDocument();
+  });
+
+  it('n’anime rien quand le dernier coup termine la manche', async () => {
+    const app = await atTable(trickOfDan);
+    await receive(app, {
+      status: 'roundOver',
+      phase: 'over',
+      history: [nineByDan, { type: 'finished', playerId: 'd', penalized: false }],
+    });
+    expect(screen.queryByText(/Pli remporté/)).not.toBeInTheDocument();
+  });
+
+  it('ne rejoue pas une fermeture déjà passée à l’arrivée sur la table, ni sur un simple renvoi', async () => {
+    const app = await atTable(closedByPasses);
+    expect(within(trickArea()).queryByText(/Pli remporté/)).not.toBeInTheDocument();
+    await receive(app, closedByPasses);
+    expect(within(trickArea()).queryByText(/Pli remporté/)).not.toBeInTheDocument();
   });
 });

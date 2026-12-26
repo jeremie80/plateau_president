@@ -677,6 +677,33 @@ button.card:disabled {
   margin: 0.6rem 0 0;
 }
 
+/* Le balayage sort du tapis : on coupe ce qui dépasse pour éviter un défilement horizontal. */
+.trick {
+  overflow: hidden;
+}
+
+.trick__cards--closing {
+  /* Durée liée à TRICK_CLOSING_MS (useTrickClosing.ts). */
+  animation: trick-sweep 1.1s ease-in forwards;
+}
+
+.trick__caption--closing {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+@keyframes trick-sweep {
+  0%,
+  35% {
+    opacity: 1;
+    transform: translateX(0) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(120%) rotate(12deg);
+  }
+}
+
 .or-nothing {
   margin: 0 0 0.7rem;
   padding: 0.3rem 1rem;
